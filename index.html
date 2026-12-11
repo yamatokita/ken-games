@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>メインメニュー — 光の剣（NSYF）</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=M+PLUS+Rounded+1c:wght@500;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-grad: linear-gradient(135deg, #0b132b 0%, #1c2541 55%, #0f2942 100%);
+      --card-bg: rgba(255, 255, 255, 0.06);
+      --card-border: rgba(125, 211, 252, 0.28);
+      --accent: #38bdf8;
+      --accent-2: #fbbf24;
+      --text-main: #f8fafc;
+      --text-sub: #cbd5e1;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: 'M PLUS Rounded 1c', 'Fredoka', sans-serif;
+      background: var(--bg-grad);
+      color: var(--text-main);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 720px;
+      background: var(--card-bg);
+      backdrop-filter: blur(12px);
+      border: 1.5px solid var(--card-border);
+      border-radius: 28px;
+      padding: 36px 28px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+      text-align: center;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.15);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      color: var(--accent);
+      font-weight: 800;
+      font-size: 0.85rem;
+      letter-spacing: 0.6px;
+      margin-bottom: 14px;
+    }
+
+    h1 {
+      font-family: 'M PLUS Rounded 1c', 'Fredoka', sans-serif;
+      font-size: 2.15rem;
+      font-weight: 900;
+      margin: 0 0 10px;
+      color: #ffffff;
+    }
+
+    p.desc {
+      margin: 0 auto 28px;
+      max-width: 520px;
+      color: var(--text-sub);
+      font-size: 1rem;
+      line-height: 1.65;
+    }
+
+    .menu-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .menu-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 22px 18px;
+      border-radius: 20px;
+      text-decoration: none;
+      color: var(--text-main);
+      background: rgba(15, 23, 42, 0.72);
+      border: 1.5px solid rgba(148, 163, 184, 0.25);
+      transition: transform 0.16s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .menu-card.primary {
+      background: linear-gradient(135deg, rgba(14, 165, 233, 0.28), rgba(56, 189, 248, 0.14));
+      border-color: rgba(56, 189, 248, 0.65);
+      box-shadow: 0 10px 28px rgba(14, 165, 233, 0.2);
+    }
+
+    .menu-card:hover {
+      transform: translateY(-4px);
+      border-color: var(--accent-2);
+    }
+
+    .menu-icon {
+      font-size: 2rem;
+    }
+
+    .menu-title {
+      font-size: 1.15rem;
+      font-weight: 900;
+    }
+
+    .menu-sub {
+      font-size: 0.85rem;
+      color: var(--text-sub);
+    }
+
+    .path-box {
+      background: rgba(2, 6, 23, 0.65);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 14px;
+      padding: 12px 16px;
+      font-size: 0.88rem;
+      color: var(--text-sub);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      text-align: left;
+    }
+
+    .path-box code {
+      color: var(--accent-2);
+      font-weight: 700;
+    }
+
+    .edit-link-btn {
+      background: rgba(251, 191, 36, 0.15);
+      color: var(--accent-2);
+      border: 1px solid rgba(251, 191, 36, 0.5);
+      border-radius: 10px;
+      padding: 6px 12px;
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .edit-link-btn:hover {
+      background: rgba(251, 191, 36, 0.25);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="badge">ナビゲーションメニュー</div>
+    <h1>メインメニュー</h1>
+    <p class="desc">下のボタンから <strong>kiem_anh_sang.html</strong>（光の剣・NSYF）ページへ移動できます。</p>
+
+    <div class="menu-grid">
+      <a class="menu-card primary" id="target-link" href="./kiem_anh_sang.html">
+        <span class="menu-icon">⚔️</span>
+        <span class="menu-title">光の剣ページへすすむ</span>
+        <span class="menu-sub" id="target-sub">./kiem_anh_sang.html を開く</span>
+      </a>
+    </div>
+
+    <div class="path-box">
+      <div>現在のリンク先：<code id="current-target-display">./kiem_anh_sang.html</code></div>
+      <button class="edit-link-btn" onclick="changeTargetUrl()">リンク先を変更</button>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "jp_menu_kiem_anh_sang_url";
+    const targetLink = document.getElementById("target-link");
+    const targetSub = document.getElementById("target-sub");
+    const targetDisplay = document.getElementById("current-target-display");
+
+    function applyTarget(url) {
+      const cleanUrl = (url || "./kiem_anh_sang.html").trim();
+      targetLink.href = cleanUrl;
+      targetSub.textContent = cleanUrl + " を開く";
+      targetDisplay.textContent = cleanUrl;
+    }
+
+    function changeTargetUrl() {
+      const current = targetLink.getAttribute("href") || "./kiem_anh_sang.html";
+      const next = prompt("移動先のパスを入力してください（例：./kiem_anh_sang.html または nsyf/kiem_anh_sang.html）：", current);
+      if (next !== null && next.trim() !== "") {
+        localStorage.setItem(STORAGE_KEY, next.trim());
+        applyTarget(next.trim());
+      }
+    }
+
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) {
+      applyTarget(saved);
+    }
+  </script>
+</body>
+</html>

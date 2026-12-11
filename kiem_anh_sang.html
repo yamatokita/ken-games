@@ -1,0 +1,1215 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Kiếm Ánh Sáng — Học Tiếng Anh Bằng Cử Chỉ Tay</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+  <style>
+    :root {
+      --bg-dark: #070b19;
+      --panel-bg: rgba(15, 23, 42, 0.78);
+      --border-glow: rgba(56, 189, 248, 0.35);
+      --cyan: #38bdf8;
+      --gold: #fbbf24;
+      --rose: #fb7185;
+      --emerald: #34d399;
+      --text-light: #f8fafc;
+      --text-muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-dark);
+      font-family: 'Nunito', 'Fredoka', sans-serif;
+      color: var(--text-light);
+    }
+
+    #game-stage {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 45%, #132244 0%, #090e1f 65%, #050811 100%);
+    }
+
+    #webcam-video {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1);
+      opacity: 0;
+      transition: opacity 0.4s ease;
+      pointer-events: none;
+    }
+
+    #webcam-video.active {
+      opacity: 0.34;
+    }
+
+    #game-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+    }
+
+    /* Top HUD */
+    .hud-bar {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      z-index: 20;
+      pointer-events: none;
+      flex-wrap: wrap;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+      flex-wrap: wrap;
+    }
+
+    .hud-pill {
+      background: var(--panel-bg);
+      backdrop-filter: blur(10px);
+      border: 1.5px solid var(--border-glow);
+      border-radius: 999px;
+      padding: 7px 14px;
+      font-size: 0.92rem;
+      font-weight: 800;
+      color: var(--text-light);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.2s ease, background 0.2s ease;
+      font-family: inherit;
+    }
+
+    .hud-pill:hover {
+      border-color: var(--cyan);
+      transform: translateY(-1px);
+    }
+
+    .hud-pill:active {
+      transform: scale(0.96);
+    }
+
+    .hud-pill.off {
+      opacity: 0.65;
+      border-color: rgba(148, 163, 184, 0.3);
+    }
+
+    .hearts-box {
+      font-size: 1.25rem;
+      letter-spacing: 2px;
+      color: var(--rose);
+      text-shadow: 0 0 12px rgba(251, 113, 133, 0.6);
+      padding: 5px 13px;
+    }
+
+    .score-box {
+      font-family: 'Fredoka', sans-serif;
+      font-size: 1.25rem;
+      color: var(--gold);
+      text-shadow: 0 0 12px rgba(251, 191, 36, 0.45);
+      padding: 5px 15px;
+    }
+
+    .gesture-badge {
+      position: absolute;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--panel-bg);
+      backdrop-filter: blur(10px);
+      border: 1.5px solid rgba(251, 191, 36, 0.45);
+      border-radius: 999px;
+      padding: 7px 18px;
+      font-size: 0.92rem;
+      font-weight: 800;
+      color: var(--gold);
+      z-index: 20;
+      pointer-events: none;
+      white-space: nowrap;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.4);
+    }
+
+    /* Start & Game Over Overlays */
+    .overlay-screen {
+      position: absolute;
+      inset: 0;
+      background: rgba(6, 10, 22, 0.82);
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      z-index: 30;
+    }
+
+    .overlay-screen.hidden {
+      display: none;
+    }
+
+    .modal-panel {
+      width: 100%;
+      max-width: 580px;
+      background: linear-gradient(165deg, rgba(20, 32, 60, 0.96), rgba(11, 18, 36, 0.98));
+      border: 2px solid rgba(56, 189, 248, 0.4);
+      border-radius: 28px;
+      padding: 26px 24px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+      text-align: center;
+    }
+
+    .modal-panel h1 {
+      font-family: 'Fredoka', sans-serif;
+      font-size: 2.1rem;
+      margin: 0 0 8px;
+      background: linear-gradient(90deg, #38bdf8, #fbbf24, #fb7185);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .modal-panel .subtitle {
+      margin: 0 0 18px;
+      font-size: 1rem;
+      color: #cbd5e1;
+      font-weight: 700;
+    }
+
+    .guide-list {
+      text-align: left;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 18px;
+      padding: 14px 18px;
+      margin: 0 0 20px;
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      font-size: 0.95rem;
+      line-height: 1.45;
+    }
+
+    .guide-list li strong {
+      color: var(--gold);
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+
+    .btn-primary {
+      font-family: inherit;
+      font-size: 1.05rem;
+      font-weight: 900;
+      padding: 13px 22px;
+      border-radius: 16px;
+      border: none;
+      cursor: pointer;
+      color: #061022;
+      background: linear-gradient(135deg, #38bdf8, #22d3ee);
+      box-shadow: 0 5px 0 #0284c7;
+      transition: transform 0.12s ease;
+    }
+
+    .btn-primary:active {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 #0284c7;
+    }
+
+    .btn-secondary {
+      font-family: inherit;
+      font-size: 1rem;
+      font-weight: 800;
+      padding: 13px 20px;
+      border-radius: 16px;
+      border: 2px solid rgba(251, 191, 36, 0.65);
+      cursor: pointer;
+      color: var(--gold);
+      background: rgba(251, 191, 36, 0.12);
+      box-shadow: 0 5px 0 rgba(217, 119, 6, 0.45);
+      transition: transform 0.12s ease;
+    }
+
+    .btn-secondary:active {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 rgba(217, 119, 6, 0.45);
+    }
+
+    .privacy-note {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      margin: 0;
+    }
+
+    .status-msg {
+      margin-top: 10px;
+      font-size: 0.9rem;
+      font-weight: 800;
+      color: var(--emerald);
+      min-height: 1.2em;
+    }
+
+    .final-score {
+      font-family: 'Fredoka', sans-serif;
+      font-size: 2.5rem;
+      color: var(--gold);
+      margin: 10px 0 20px;
+      text-shadow: 0 0 20px rgba(251, 191, 36, 0.5);
+    }
+
+    @media (max-width: 600px) {
+      .hud-pill { padding: 6px 10px; font-size: 0.82rem; }
+      .modal-panel { padding: 20px 16px; }
+      .modal-panel h1 { font-size: 1.65rem; }
+      .gesture-badge { font-size: 0.82rem; padding: 6px 14px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-stage">
+    <video id="webcam-video" playsinline muted></video>
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Top HUD -->
+    <div class="hud-bar">
+      <div class="hud-group">
+        <button class="hud-pill" id="home-btn" onclick="openStartScreen()" title="Về màn hình bắt đầu">⌂</button>
+        <button class="hud-pill" id="sword-toggle-btn" onclick="toggleSwordMode()">⚔️ Kiếm: Bật</button>
+        <button class="hud-pill" id="music-toggle-btn" onclick="toggleMusic()">🎵 Nhạc</button>
+      </div>
+      <div class="hud-group">
+        <div class="hud-pill hearts-box" id="hearts-display">♥♥♥</div>
+        <div class="hud-pill score-box" id="score-display">0</div>
+      </div>
+    </div>
+
+    <div class="gesture-badge" id="gesture-badge">✊ Nắm tay cầm kiếm • 🤟 Bắn tơ Người Nhện</div>
+
+    <!-- Start Overlay -->
+    <div class="overlay-screen" id="start-overlay">
+      <div class="modal-panel">
+        <h1>⚔️ Kiếm Ánh Sáng</h1>
+        <p class="subtitle">Chém quái vật mang từ tiếng Anh, đừng cho chúng chạm viên ngọc của bé!</p>
+
+        <ul class="guide-list">
+          <li>✊ <strong>Nắm tay như cầm kiếm</strong> — kiếm tự hiện ra và dính chặt vào tay.</li>
+          <li>⚔️ <strong>Vung tay</strong> — kiếm chém theo. Chạm quái là quái nổ, máy đọc to từ tiếng Anh.</li>
+          <li>🤟 <strong>Ký hiệu Người Nhện</strong> (gập ngón giữa + ngón đeo nhẫn) để bắn tơ dính quái ở xa.</li>
+          <li>🛡️ <strong>Quái bay từ xa lại gần, to dần lên</strong> — đừng để nó bay tới sát con nhé! Có 3 tim.</li>
+        </ul>
+
+        <div class="btn-row">
+          <button class="btn-primary" onclick="startWithCamera()">📷 Bật camera và chơi</button>
+          <button class="btn-secondary" onclick="startWithPointer()">🖱️ Chơi bằng chuột hoặc chạm màn hình</button>
+        </div>
+
+        <p class="privacy-note">Hình từ camera chỉ xử lý ngay trên máy này, không gửi đi đâu.</p>
+        <div class="status-msg" id="camera-status"></div>
+      </div>
+    </div>
+
+    <!-- Game Over Overlay -->
+    <div class="overlay-screen hidden" id="gameover-overlay">
+      <div class="modal-panel">
+        <h1>Hết lượt rồi!</h1>
+        <div class="final-score" id="final-score-text">0 điểm</div>
+        <div class="btn-row">
+          <button class="btn-primary" onclick="restartCurrentGame()">Chơi lại</button>
+          <button class="btn-secondary" onclick="openStartScreen()">Về màn hình đầu</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =====================================================
+    // VOCABULARY BANK (English + Vietnamese hint for kids)
+    // =====================================================
+    const VOCAB_WORDS = [
+      { en: "Lion", vi: "sư tử", emoji: "🦁" },
+      { en: "Tiger", vi: "hổ", emoji: "🐯" },
+      { en: "Elephant", vi: "voi", emoji: "🐘" },
+      { en: "Monkey", vi: "khỉ", emoji: "🐵" },
+      { en: "Panda", vi: "gấu trúc", emoji: "🐼" },
+      { en: "Penguin", vi: "chim cánh cụt", emoji: "🐧" },
+      { en: "Dolphin", vi: "cá heo", emoji: "🐬" },
+      { en: "Dragon", vi: "rồng", emoji: "🐉" },
+      { en: "Apple", vi: "táo", emoji: "🍎" },
+      { en: "Banana", vi: "chuối", emoji: "🍌" },
+      { en: "Mango", vi: "xoài", emoji: "🥭" },
+      { en: "Rocket", vi: "tên lửa", emoji: "🚀" },
+      { en: "Planet", vi: "hành tinh", emoji: "🪐" },
+      { en: "Rainbow", vi: "cầu vồng", emoji: "🌈" },
+      { en: "Castle", vi: "lâu đài", emoji: "🏰" },
+      { en: "Robot", vi: "người máy", emoji: "🤖" }
+    ];
+
+    // =====================================================
+    // DOM & CANVAS SETUP
+    // =====================================================
+    const videoEl = document.getElementById("webcam-video");
+    const canvas = document.getElementById("game-canvas");
+    const ctx = canvas.getContext("2d");
+
+    const heartsEl = document.getElementById("hearts-display");
+    const scoreEl = document.getElementById("score-display");
+    const gestureBadgeEl = document.getElementById("gesture-badge");
+    const startOverlay = document.getElementById("start-overlay");
+    const gameoverOverlay = document.getElementById("gameover-overlay");
+    const finalScoreEl = document.getElementById("final-score-text");
+    const cameraStatusEl = document.getElementById("camera-status");
+    const swordBtn = document.getElementById("sword-toggle-btn");
+    const musicBtn = document.getElementById("music-toggle-btn");
+
+    let width = window.innerWidth;
+    let height = window.innerHeight;
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    function resize() {
+      width = window.innerWidth;
+      height = window.innerHeight;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    // =====================================================
+    // AUDIO & SPEECH SYNTHESIS
+    // =====================================================
+    let audioCtx = null;
+    let musicEnabled = true;
+    let swordEnabled = true;
+    let bgmTimer = null;
+
+    function ensureAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+    }
+
+    function playSlashSound() {
+      if (!musicEnabled) return;
+      ensureAudio();
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(920, now);
+      osc.frequency.exponentialRampToValueAtTime(210, now + 0.14);
+      gain.gain.setValueAtTime(0.18, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.15);
+    }
+
+    function playExplosionSound() {
+      if (!musicEnabled) return;
+      ensureAudio();
+      const now = audioCtx.currentTime;
+      const notes = [523.25, 659.25, 783.99, 1046.5];
+      notes.forEach((freq, idx) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, now + idx * 0.045);
+        gain.gain.setValueAtTime(0.16, now + idx * 0.045);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.045 + 0.22);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now + idx * 0.045);
+        osc.stop(now + idx * 0.045 + 0.23);
+      });
+    }
+
+    function playWebSound() {
+      if (!musicEnabled) return;
+      ensureAudio();
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(340, now);
+      osc.frequency.exponentialRampToValueAtTime(1180, now + 0.12);
+      gain.gain.setValueAtTime(0.11, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.13);
+    }
+
+    function playHitGemSound() {
+      if (!musicEnabled) return;
+      ensureAudio();
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(190, now);
+      osc.frequency.linearRampToValueAtTime(85, now + 0.35);
+      gain.gain.setValueAtTime(0.22, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.36);
+    }
+
+    function startBgmLoop() {
+      stopBgmLoop();
+      if (!musicEnabled) return;
+      const melody = [392.0, 440.0, 523.25, 659.25, 587.33, 523.25];
+      let step = 0;
+      bgmTimer = setInterval(() => {
+        if (!musicEnabled || gameState !== "playing") return;
+        ensureAudio();
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(melody[step % melody.length], now);
+        gain.gain.setValueAtTime(0.035, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.29);
+        step++;
+      }, 420);
+    }
+
+    function stopBgmLoop() {
+      if (bgmTimer) {
+        clearInterval(bgmTimer);
+        bgmTimer = null;
+      }
+    }
+
+    function toggleMusic() {
+      musicEnabled = !musicEnabled;
+      musicBtn.textContent = musicEnabled ? "🎵 Nhạc" : "🔇 Tắt nhạc";
+      musicBtn.classList.toggle("off", !musicEnabled);
+      if (musicEnabled && gameState === "playing") {
+        startBgmLoop();
+      } else {
+        stopBgmLoop();
+      }
+    }
+
+    function toggleSwordMode() {
+      swordEnabled = !swordEnabled;
+      swordBtn.textContent = swordEnabled ? "⚔️ Kiếm: Bật" : "⚔️ Kiếm: Tắt";
+      swordBtn.classList.toggle("off", !swordEnabled);
+    }
+
+    function speakEnglishWord(word) {
+      if (!("speechSynthesis" in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(word);
+        utter.lang = "en-US";
+        utter.rate = 0.92;
+        utter.pitch = 1.08;
+        window.speechSynthesis.speak(utter);
+      } catch (e) {}
+    }
+
+    // =====================================================
+    // GAME STATE & ENTITIES
+    // =====================================================
+    let gameState = "menu"; // "menu" | "playing" | "gameover"
+    let controlMode = "camera"; // "camera" | "pointer"
+    let score = 0;
+    let hearts = 3;
+    let monsters = [];
+    let particles = [];
+    let webShots = [];
+    let slashTrail = [];
+    let lastSpawnTime = 0;
+    let lastWebTime = 0;
+
+    // Hand / Pointer tracking state
+    let handPos = { x: width * 0.5, y: height * 0.65, active: false };
+    let prevHandPos = { x: width * 0.5, y: height * 0.65 };
+    let handAngle = -0.65;
+    let currentGesture = "none"; // "fist" | "spider" | "open" | "pointer"
+    let pointerDown = false;
+    let cameraInstance = null;
+    let handsInstance = null;
+
+    const GEM_RADIUS = 44;
+
+    function getGemPos() {
+      return {
+        x: width * 0.5,
+        y: height * 0.54
+      };
+    }
+
+    function updateHud() {
+      heartsEl.textContent = "♥".repeat(Math.max(0, hearts)) + "♡".repeat(Math.max(0, 3 - hearts));
+      scoreEl.textContent = String(score);
+    }
+
+    function resetGame() {
+      score = 0;
+      hearts = 3;
+      monsters = [];
+      particles = [];
+      webShots = [];
+      slashTrail = [];
+      lastSpawnTime = performance.now();
+      updateHud();
+    }
+
+    function startGame(mode) {
+      controlMode = mode;
+      resetGame();
+      gameState = "playing";
+      startOverlay.classList.add("hidden");
+      gameoverOverlay.classList.add("hidden");
+      spawnMonster(true);
+      startBgmLoop();
+      speakEnglishWord("Let's slice!");
+    }
+
+    function openStartScreen() {
+      gameState = "menu";
+      stopBgmLoop();
+      gameoverOverlay.classList.add("hidden");
+      startOverlay.classList.remove("hidden");
+      cameraStatusEl.textContent = "";
+    }
+
+    function restartCurrentGame() {
+      startGame(controlMode);
+    }
+
+    function triggerGameOver() {
+      gameState = "gameover";
+      stopBgmLoop();
+      finalScoreEl.textContent = `${score} điểm`;
+      gameoverOverlay.classList.remove("hidden");
+    }
+
+    // =====================================================
+    // MONSTERS APPROACHING FROM FAR AWAY & GROWING LARGER
+    // =====================================================
+    function spawnMonster(initialClose = false) {
+      const wordObj = VOCAB_WORDS[Math.floor(Math.random() * VOCAB_WORDS.length)];
+      const angle = Math.random() * Math.PI * 2;
+      const maxDist = Math.hypot(width * 0.55, height * 0.55);
+      const startDist = initialClose ? maxDist * 0.72 : maxDist;
+      const gem = getGemPos();
+
+      // progress: 0 (far away, small) -> 1 (arrived at center gem, large)
+      const progress = initialClose ? 0.25 : 0;
+
+      monsters.push({
+        ...wordObj,
+        angle,
+        startDist,
+        x: gem.x + Math.cos(angle) * startDist,
+        y: gem.y + Math.sin(angle) * startDist,
+        progress,
+        speed: 0.14 + Math.min(0.14, score * 0.0025) + Math.random() * 0.04,
+        baseRadius: 22,
+        maxRadius: 66,
+        snaredTimer: 0,
+        wobble: Math.random() * Math.PI * 2,
+        hue: Math.floor(Math.random() * 360)
+      });
+    }
+
+    function createExplosion(x, y, hue, wordText) {
+      for (let i = 0; i < 24; i++) {
+        const a = (Math.PI * 2 * i) / 24 + (Math.random() - 0.5) * 0.3;
+        const spd = 2.5 + Math.random() * 6.5;
+        particles.push({
+          x,
+          y,
+          vx: Math.cos(a) * spd,
+          vy: Math.sin(a) * spd,
+          size: 4 + Math.random() * 6,
+          color: i % 2 === 0 ? `hsl(${hue}, 90%, 62%)` : "#fbbf24",
+          alpha: 1,
+          life: 1
+        });
+      }
+      particles.push({
+        x,
+        y: y - 10,
+        vx: 0,
+        vy: -1.6,
+        text: wordText,
+        alpha: 1,
+        life: 1.25
+      });
+    }
+
+    // =====================================================
+    // WEB SHOOTER (SPIDER-MAN GESTURE: 🤟)
+    // =====================================================
+    function fireSpiderWeb(fromX, fromY) {
+      const now = performance.now();
+      if (now - lastWebTime < 380) return;
+      lastWebTime = now;
+
+      let target = null;
+      let bestDist = Infinity;
+      for (const m of monsters) {
+        const d = Math.hypot(m.x - fromX, m.y - fromY);
+        if (d < bestDist) {
+          bestDist = d;
+          target = m;
+        }
+      }
+
+      let vx = 0;
+      let vy = -14;
+      if (target) {
+        const dx = target.x - fromX;
+        const dy = target.y - fromY;
+        const len = Math.hypot(dx, dy) || 1;
+        vx = (dx / len) * 16;
+        vy = (dy / len) * 16;
+      }
+
+      webShots.push({
+        x: fromX,
+        y: fromY,
+        vx,
+        vy,
+        life: 55
+      });
+      playWebSound();
+    }
+
+    // =====================================================
+    // MEDIAPIPE HANDS GESTURE DETECTION
+    // =====================================================
+    function classifyHandGesture(landmarks) {
+      // Landmark indices: 0 wrist, 4 thumb tip, 8 index tip, 6 index PIP,
+      // 12 middle tip, 10 middle PIP, 16 ring tip, 14 ring PIP, 20 pinky tip, 18 pinky PIP
+      const wrist = landmarks[0];
+      const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+      const indexExtended = dist(landmarks[8], wrist) > dist(landmarks[6], wrist) * 1.12;
+      const middleExtended = dist(landmarks[12], wrist) > dist(landmarks[10], wrist) * 1.12;
+      const ringExtended = dist(landmarks[16], wrist) > dist(landmarks[14], wrist) * 1.12;
+      const pinkyExtended = dist(landmarks[20], wrist) > dist(landmarks[18], wrist) * 1.12;
+
+      // Spider-Man sign: index + pinky extended, middle + ring folded
+      if (indexExtended && pinkyExtended && !middleExtended && !ringExtended) {
+        return "spider";
+      }
+
+      // Fist / holding sword grip: most fingers curled in toward palm/wrist
+      const extendedCount = [indexExtended, middleExtended, ringExtended, pinkyExtended].filter(Boolean).length;
+      if (extendedCount <= 1) {
+        return "fist";
+      }
+
+      return "open";
+    }
+
+    async function startWithCamera() {
+      ensureAudio();
+      cameraStatusEl.textContent = "Đang khởi động camera và nhận diện bàn tay...";
+
+      try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          throw new Error("Trình duyệt không hỗ trợ camera.");
+        }
+
+        if (!handsInstance) {
+          handsInstance = new Hands({
+            locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+          });
+
+          handsInstance.setOptions({
+            maxNumHands: 1,
+            modelComplexity: 1,
+            minDetectionConfidence: 0.65,
+            minTrackingConfidence: 0.6
+          });
+
+          handsInstance.onResults((results) => {
+            if (controlMode !== "camera") return;
+
+            if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+              const lm = results.multiHandLandmarks[0];
+              // Mirror X coordinate to match selfie view
+              const anchor = lm[9] || lm[8];
+              const nx = (1 - anchor.x) * width;
+              const ny = anchor.y * height;
+
+              prevHandPos.x = handPos.x;
+              prevHandPos.y = handPos.y;
+              handPos.x = nx;
+              handPos.y = ny;
+              handPos.active = true;
+
+              const dx = handPos.x - prevHandPos.x;
+              const dy = handPos.y - prevHandPos.y;
+              const moveSpeed = Math.hypot(dx, dy);
+
+              if (moveSpeed > 2) {
+                handAngle = Math.atan2(dy, dx);
+                slashTrail.push({ x: handPos.x, y: handPos.y, alpha: 0.85 });
+                if (moveSpeed > 18 && swordEnabled && currentGesture === "fist") {
+                  playSlashSound();
+                }
+              }
+
+              currentGesture = classifyHandGesture(lm);
+
+              if (currentGesture === "spider" && gameState === "playing") {
+                const tip = lm[8];
+                fireSpiderWeb((1 - tip.x) * width, tip.y * height);
+              }
+
+              if (currentGesture === "fist") {
+                gestureBadgeEl.textContent = "✊ Đang cầm kiếm ánh sáng — Vung tay để chém!";
+              } else if (currentGesture === "spider") {
+                gestureBadgeEl.textContent = "🤟 Bắn tơ Người Nhện — Giữ quái ở xa!";
+              } else {
+                gestureBadgeEl.textContent = "✋ Nắm tay để cầm kiếm • 🤟 Làm ký hiệu Người Nhện";
+              }
+            } else {
+              handPos.active = false;
+              currentGesture = "none";
+              if (gameState === "playing") {
+                gestureBadgeEl.textContent = "📷 Đưa tay lên trước camera nhé!";
+              }
+            }
+          });
+        }
+
+        if (!cameraInstance) {
+          cameraInstance = new Camera(videoEl, {
+            onFrame: async () => {
+              if (handsInstance && controlMode === "camera") {
+                await handsInstance.send({ image: videoEl });
+              }
+            },
+            width: 640,
+            height: 480
+          });
+        }
+
+        await cameraInstance.start();
+        videoEl.classList.add("active");
+        cameraStatusEl.textContent = "";
+        startGame("camera");
+      } catch (err) {
+        console.warn("Camera fallback:", err);
+        cameraStatusEl.textContent = "Không mở được camera (" + (err.message || "lỗi quyền truy cập") + "). Chuyển sang chế độ chuột/chạm!";
+        setTimeout(() => {
+          startGame("pointer");
+        }, 1200);
+      }
+    }
+
+    function startWithPointer() {
+      ensureAudio();
+      videoEl.classList.remove("active");
+      gestureBadgeEl.textContent = "🖱️ Giữ chuột hoặc chạm & kéo để chém quái vật!";
+      startGame("pointer");
+    }
+
+    // Pointer / Touch Fallback Controls
+    function updatePointerPosition(clientX, clientY) {
+      prevHandPos.x = handPos.x;
+      prevHandPos.y = handPos.y;
+      handPos.x = clientX;
+      handPos.y = clientY;
+      handPos.active = true;
+      currentGesture = "pointer";
+
+      const dx = handPos.x - prevHandPos.x;
+      const dy = handPos.y - prevHandPos.y;
+      if (Math.hypot(dx, dy) > 1.5) {
+        handAngle = Math.atan2(dy, dx);
+        slashTrail.push({ x: handPos.x, y: handPos.y, alpha: 0.85 });
+      }
+    }
+
+    canvas.addEventListener("pointerdown", (e) => {
+      if (gameState !== "playing") return;
+      ensureAudio();
+      pointerDown = true;
+      updatePointerPosition(e.clientX, e.clientY);
+    });
+
+    canvas.addEventListener("pointermove", (e) => {
+      if (gameState !== "playing") return;
+      if (controlMode === "pointer" || pointerDown) {
+        updatePointerPosition(e.clientX, e.clientY);
+      }
+    });
+
+    window.addEventListener("pointerup", () => {
+      pointerDown = false;
+    });
+
+    // =====================================================
+    // COLLISIONS, UPDATE & RENDER LOOP
+    // =====================================================
+    function sliceMonster(idx) {
+      const m = monsters[idx];
+      if (!m) return;
+      score += 10;
+      updateHud();
+      playExplosionSound();
+      speakEnglishWord(m.en);
+      createExplosion(m.x, m.y, m.hue, m.en);
+      monsters.splice(idx, 1);
+    }
+
+    function updateGame(dt, now) {
+      if (gameState !== "playing") return;
+
+      const spawnInterval = Math.max(950, 2100 - score * 12);
+      if (now - lastSpawnTime > spawnInterval && monsters.length < 7) {
+        spawnMonster(false);
+        lastSpawnTime = now;
+      }
+
+      const gem = getGemPos();
+
+      // Update monsters flying from far away toward center gem and growing larger
+      for (let i = monsters.length - 1; i >= 0; i--) {
+        const m = monsters[i];
+        m.wobble += dt * 6;
+
+        if (m.snaredTimer > 0) {
+          m.snaredTimer -= dt;
+        } else {
+          m.progress += m.speed * dt;
+        }
+
+        const currentDist = Math.max(0, m.startDist * (1 - m.progress));
+        m.x = gem.x + Math.cos(m.angle) * currentDist + Math.sin(m.wobble) * 4;
+        m.y = gem.y + Math.sin(m.angle) * currentDist + Math.cos(m.wobble) * 4;
+        m.radius = m.baseRadius + (m.maxRadius - m.baseRadius) * Math.min(1, m.progress);
+
+        // Check sword / pointer slash hit
+        const canSlash =
+          (controlMode === "camera" && handPos.active && swordEnabled && currentGesture === "fist") ||
+          (controlMode === "pointer" && handPos.active);
+
+        if (canSlash) {
+          const dHand = Math.hypot(m.x - handPos.x, m.y - handPos.y);
+          // Sword tip extends ahead of hand
+          const tipX = handPos.x + Math.cos(handAngle) * 78;
+          const tipY = handPos.y + Math.sin(handAngle) * 78;
+          const dTip = Math.hypot(m.x - tipX, m.y - tipY);
+
+          if (dHand < m.radius + 24 || dTip < m.radius + 26) {
+            sliceMonster(i);
+            continue;
+          }
+        }
+
+        // Reached the center gem -> lose 1 heart
+        if (m.progress >= 1 || currentDist <= GEM_RADIUS + m.radius * 0.45) {
+          hearts -= 1;
+          updateHud();
+          playHitGemSound();
+          createExplosion(m.x, m.y, 350, "Ouch!");
+          monsters.splice(i, 1);
+
+          if (hearts <= 0) {
+            triggerGameOver();
+            return;
+          }
+        }
+      }
+
+      // Update Spider-Man web shots
+      for (let i = webShots.length - 1; i >= 0; i--) {
+        const w = webShots[i];
+        w.x += w.vx;
+        w.y += w.vy;
+        w.life -= 1;
+
+        let hitMonster = false;
+        for (let j = monsters.length - 1; j >= 0; j--) {
+          const m = monsters[j];
+          if (Math.hypot(m.x - w.x, m.y - w.y) < m.radius + 16) {
+            // Web snares & pulls monster back slightly while slowing it
+            m.progress = Math.max(0, m.progress - 0.22);
+            m.snaredTimer = 1.1;
+            hitMonster = true;
+            break;
+          }
+        }
+
+        if (hitMonster || w.life <= 0) {
+          webShots.splice(i, 1);
+        }
+      }
+
+      // Update particles
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx || 0;
+        p.y += p.vy || 0;
+        p.life -= dt * 1.4;
+        p.alpha = Math.max(0, p.life);
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+
+      // Fade slash trail
+      for (let i = slashTrail.length - 1; i >= 0; i--) {
+        slashTrail[i].alpha -= dt * 3.8;
+        if (slashTrail[i].alpha <= 0) slashTrail.splice(i, 1);
+      }
+    }
+
+    function drawCenterGem(now) {
+      const gem = getGemPos();
+      const pulse = 1 + Math.sin(now * 0.005) * 0.06;
+
+      ctx.save();
+      ctx.translate(gem.x, gem.y);
+      ctx.scale(pulse, pulse);
+
+      const grad = ctx.createRadialGradient(0, 0, 8, 0, 0, GEM_RADIUS * 1.45);
+      grad.addColorStop(0, "rgba(56, 189, 248, 0.95)");
+      grad.addColorStop(0.55, "rgba(59, 130, 246, 0.45)");
+      grad.addColorStop(1, "rgba(59, 130, 246, 0)");
+
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(0, 0, GEM_RADIUS * 1.45, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#0ea5e9";
+      ctx.strokeStyle = "#e0f2fe";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, GEM_RADIUS * 0.72, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.font = "28px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("💎", 0, 1);
+
+      ctx.restore();
+    }
+
+    function drawMonsters() {
+      monsters.forEach((m) => {
+        ctx.save();
+        ctx.translate(m.x, m.y);
+
+        // Glow aura
+        ctx.fillStyle = `hsla(${m.hue}, 88%, 58%, 0.24)`;
+        ctx.beginPath();
+        ctx.arc(0, 0, m.radius * 1.25, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Monster body circle
+        ctx.fillStyle = `hsl(${m.hue}, 78%, 52%)`;
+        ctx.strokeStyle = m.snaredTimer > 0 ? "#e2e8f0" : "#ffffff";
+        ctx.lineWidth = m.snaredTimer > 0 ? 4 : 2.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, m.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Emoji character
+        const emojiSize = Math.max(18, Math.round(m.radius * 0.85));
+        ctx.font = `${emojiSize}px sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(m.emoji, 0, -m.radius * 0.14);
+
+        // English word label on monster
+        const fontSize = Math.max(12, Math.round(m.radius * 0.34));
+        ctx.font = `800 ${fontSize}px 'Fredoka', sans-serif`;
+        ctx.fillStyle = "#ffffff";
+        ctx.strokeStyle = "rgba(15, 23, 42, 0.85)";
+        ctx.lineWidth = 3;
+        const labelY = m.radius * 0.56;
+        ctx.strokeText(m.en, 0, labelY);
+        ctx.fillText(m.en, 0, labelY);
+
+        // Web net visual if snared
+        if (m.snaredTimer > 0) {
+          ctx.strokeStyle = "rgba(241, 245, 249, 0.9)";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(0, 0, m.radius * 0.95, 0, Math.PI * 2);
+          ctx.moveTo(-m.radius * 0.9, 0);
+          ctx.lineTo(m.radius * 0.9, 0);
+          ctx.moveTo(0, -m.radius * 0.9);
+          ctx.lineTo(0, m.radius * 0.9);
+          ctx.stroke();
+        }
+
+        ctx.restore();
+      });
+    }
+
+    function drawSlashAndSword() {
+      // Trail
+      for (let i = 1; i < slashTrail.length; i++) {
+        const p0 = slashTrail[i - 1];
+        const p1 = slashTrail[i];
+        ctx.strokeStyle = `rgba(56, 189, 248, ${p1.alpha})`;
+        ctx.lineWidth = 8 * p1.alpha;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(p0.x, p0.y);
+        ctx.lineTo(p1.x, p1.y);
+        ctx.stroke();
+      }
+
+      if (!handPos.active) return;
+
+      const showSword =
+        swordEnabled &&
+        ((controlMode === "camera" && currentGesture === "fist") || controlMode === "pointer");
+
+      ctx.save();
+      ctx.translate(handPos.x, handPos.y);
+
+      if (showSword) {
+        ctx.rotate(handAngle);
+
+        // Blade glow
+        ctx.shadowColor = "#38bdf8";
+        ctx.shadowBlur = 18;
+
+        // Hilt
+        ctx.fillStyle = "#fbbf24";
+        ctx.fillRect(-18, -4, 18, 8);
+
+        // Guard
+        ctx.fillStyle = "#f59e0b";
+        ctx.fillRect(-2, -12, 6, 24);
+
+        // Light saber blade
+        ctx.fillStyle = "#e0f2fe";
+        ctx.beginPath();
+        ctx.moveTo(4, -5);
+        ctx.lineTo(86, 0);
+        ctx.lineTo(4, 5);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        // Hand indicator ring
+        ctx.strokeStyle = currentGesture === "spider" ? "#f8fafc" : "#fbbf24";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, 0, 16, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+
+    function drawWebsAndParticles() {
+      // Web shots
+      webShots.forEach((w) => {
+        ctx.save();
+        ctx.strokeStyle = "rgba(248, 250, 252, 0.88)";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(w.x, w.y, 12, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      });
+
+      // Particles & floating English words
+      particles.forEach((p) => {
+        ctx.save();
+        ctx.globalAlpha = p.alpha;
+        if (p.text) {
+          ctx.font = "900 22px 'Fredoka', sans-serif";
+          ctx.fillStyle = "#fbbf24";
+          ctx.strokeStyle = "#0f172a";
+          ctx.lineWidth = 4;
+          ctx.textAlign = "center";
+          ctx.strokeText(p.text, p.x, p.y);
+          ctx.fillText(p.text, p.x, p.y);
+        } else {
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      });
+    }
+
+    let lastFrameTime = performance.now();
+    function renderLoop(now) {
+      const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
+      lastFrameTime = now;
+
+      updateGame(dt, now);
+
+      ctx.clearRect(0, 0, width, height);
+      drawCenterGem(now);
+      drawMonsters();
+      drawWebsAndParticles();
+      drawSlashAndSword();
+
+      requestAnimationFrame(renderLoop);
+    }
+
+    requestAnimationFrame(renderLoop);
+  </script>
+</body>
+</html>
