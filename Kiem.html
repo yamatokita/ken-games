@@ -1,0 +1,1599 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Kiếm Ánh Sáng — 漢字ライトソード (Kanji & 読み方)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Noto+Sans+JP:wght@500;700;900&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+  <style>
+    :root {
+      --bg-dark: #070b19;
+      --panel-bg: rgba(15, 23, 42, 0.78);
+      --border-glow: rgba(56, 189, 248, 0.35);
+      --cyan: #38bdf8;
+      --gold: #fbbf24;
+      --rose: #fb7185;
+      --emerald: #34d399;
+      --text-light: #f8fafc;
+      --text-muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-dark);
+      font-family: 'Nunito', 'Noto Sans JP', 'Fredoka', sans-serif;
+      color: var(--text-light);
+    }
+
+    #game-stage {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 45%, #132244 0%, #090e1f 65%, #050811 100%);
+    }
+
+    #webcam-video {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1);
+      opacity: 0;
+      transition: opacity 0.4s ease;
+      pointer-events: none;
+    }
+
+    #webcam-video.active {
+      opacity: 0.34;
+    }
+
+    #game-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+    }
+
+    /* Top HUD */
+    .hud-bar {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      z-index: 20;
+      pointer-events: none;
+      flex-wrap: wrap;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+      flex-wrap: wrap;
+    }
+
+    .hud-pill {
+      background: var(--panel-bg);
+      backdrop-filter: blur(10px);
+      border: 1.5px solid var(--border-glow);
+      border-radius: 999px;
+      padding: 7px 13px;
+      font-size: 0.88rem;
+      font-weight: 800;
+      color: var(--text-light);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.2s ease, background 0.2s ease;
+      font-family: inherit;
+    }
+
+    .hud-pill:hover {
+      border-color: var(--cyan);
+      transform: translateY(-1px);
+    }
+
+    .hud-pill:active {
+      transform: scale(0.96);
+    }
+
+    .hud-pill.off {
+      opacity: 0.65;
+      border-color: rgba(148, 163, 184, 0.3);
+    }
+
+    .timer-box {
+      font-family: 'Fredoka', sans-serif;
+      font-size: 1.15rem;
+      color: #38bdf8;
+      padding: 5px 14px;
+    }
+
+    .timer-box.urgent {
+      color: var(--rose);
+      border-color: rgba(251, 113, 133, 0.8);
+      text-shadow: 0 0 12px rgba(251, 113, 133, 0.55);
+    }
+
+    .score-box {
+      font-family: 'Fredoka', sans-serif;
+      font-size: 1.25rem;
+      color: var(--gold);
+      text-shadow: 0 0 12px rgba(251, 191, 36, 0.45);
+      padding: 5px 15px;
+    }
+
+    .gesture-badge {
+      position: absolute;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--panel-bg);
+      backdrop-filter: blur(10px);
+      border: 1.5px solid rgba(251, 191, 36, 0.45);
+      border-radius: 999px;
+      padding: 7px 18px;
+      font-size: 0.9rem;
+      font-weight: 800;
+      color: var(--gold);
+      z-index: 20;
+      pointer-events: none;
+      white-space: nowrap;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.4);
+    }
+
+    /* Start & Game Over Overlays */
+    .overlay-screen {
+      position: absolute;
+      inset: 0;
+      background: rgba(6, 10, 22, 0.84);
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      z-index: 30;
+    }
+
+    .overlay-screen.hidden {
+      display: none;
+    }
+
+    .modal-panel {
+      width: 100%;
+      max-width: 620px;
+      max-height: 92vh;
+      overflow-y: auto;
+      background: linear-gradient(165deg, rgba(20, 32, 60, 0.96), rgba(11, 18, 36, 0.98));
+      border: 2px solid rgba(56, 189, 248, 0.4);
+      border-radius: 28px;
+      padding: 22px 20px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+      text-align: center;
+    }
+
+    .modal-panel h1 {
+      font-family: 'Fredoka', 'Noto Sans JP', sans-serif;
+      font-size: 1.9rem;
+      margin: 0 0 6px;
+      background: linear-gradient(90deg, #38bdf8, #fbbf24, #fb7185);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .modal-panel .subtitle {
+      margin: 0 0 12px;
+      font-size: 0.95rem;
+      color: #cbd5e1;
+      font-weight: 700;
+    }
+
+    .data-bar {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      border-radius: 16px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .data-status {
+      font-size: 0.86rem;
+      font-weight: 800;
+      color: var(--emerald);
+    }
+
+    .data-status.warn {
+      color: var(--gold);
+    }
+
+    .mini-btn-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .btn-mini {
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 800;
+      padding: 6px 13px;
+      border-radius: 12px;
+      border: 1.5px solid rgba(56, 189, 248, 0.55);
+      background: rgba(56, 189, 248, 0.14);
+      color: #e0f2fe;
+      cursor: pointer;
+    }
+
+    .btn-mini:hover {
+      background: rgba(56, 189, 248, 0.25);
+    }
+
+    .btn-mini.active-mode {
+      background: rgba(251, 191, 36, 0.24);
+      border-color: var(--gold);
+      color: #fef08a;
+    }
+
+    .guide-list {
+      text-align: left;
+      background: rgba(15, 23, 42, 0.76);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 18px;
+      padding: 12px 16px;
+      margin: 0 0 16px;
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      font-size: 0.9rem;
+      line-height: 1.45;
+    }
+
+    .guide-list li .jp-rule {
+      display: block;
+      color: #fef08a;
+      font-weight: 800;
+      font-family: 'Noto Sans JP', sans-serif;
+    }
+
+    .guide-list li .vi-sub {
+      display: block;
+      color: #cbd5e1;
+      font-size: 0.83rem;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+
+    .btn-primary {
+      font-family: inherit;
+      font-size: 1rem;
+      font-weight: 900;
+      padding: 12px 20px;
+      border-radius: 16px;
+      border: none;
+      cursor: pointer;
+      color: #061022;
+      background: linear-gradient(135deg, #38bdf8, #22d3ee);
+      box-shadow: 0 5px 0 #0284c7;
+      transition: transform 0.12s ease;
+    }
+
+    .btn-primary:active {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 #0284c7;
+    }
+
+    .btn-secondary {
+      font-family: inherit;
+      font-size: 0.96rem;
+      font-weight: 800;
+      padding: 12px 18px;
+      border-radius: 16px;
+      border: 2px solid rgba(251, 191, 36, 0.65);
+      cursor: pointer;
+      color: var(--gold);
+      background: rgba(251, 191, 36, 0.12);
+      box-shadow: 0 5px 0 rgba(217, 119, 6, 0.45);
+      transition: transform 0.12s ease;
+    }
+
+    .btn-secondary:active {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 rgba(217, 119, 6, 0.45);
+    }
+
+    .privacy-note {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin: 0;
+    }
+
+    .status-msg {
+      margin-top: 8px;
+      font-size: 0.88rem;
+      font-weight: 800;
+      color: var(--emerald);
+      min-height: 1.2em;
+    }
+
+    .final-score {
+      font-family: 'Fredoka', sans-serif;
+      font-size: 2.5rem;
+      color: var(--gold);
+      margin: 10px 0 20px;
+      text-shadow: 0 0 20px rgba(251, 191, 36, 0.5);
+    }
+
+    @media (max-width: 600px) {
+      .hud-pill { padding: 6px 10px; font-size: 0.8rem; }
+      .modal-panel { padding: 18px 14px; }
+      .modal-panel h1 { font-size: 1.55rem; }
+      .gesture-badge { font-size: 0.78rem; padding: 6px 12px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-stage">
+    <video id="webcam-video" playsinline muted></video>
+    <canvas id="game-canvas"></canvas>
+
+    <input type="file" id="json-file-input" accept=".json,application/json" style="display:none" />
+
+    <!-- Top HUD -->
+    <div class="hud-bar">
+      <div class="hud-group">
+        <button class="hud-pill" id="home-btn" onclick="openStartScreen()" title="Về màn hình bắt đầu">⌂</button>
+        <button class="hud-pill" id="timer-cycle-btn" onclick="cycleTimerDuration()" title="Đổi thời gian bấm giờ (30s / 60s)">⏱ 30s</button>
+        <button class="hud-pill" id="weapon-cycle-btn" onclick="cycleWeaponShape()" title="Đổi hình vật phẩm">⚔️ 剣 (Kiếm)</button>
+        <button class="hud-pill" id="sword-toggle-btn" onclick="toggleWeaponActive()">武器: ON</button>
+        <button class="hud-pill" id="json-hud-btn" onclick="triggerJsonUpload()" title="Nạp file JSON từ vựng">📂 JSON</button>
+        <button class="hud-pill" id="music-toggle-btn" onclick="toggleMusic()">🎵 音 (Nhạc)</button>
+      </div>
+      <div class="hud-group">
+        <div class="hud-pill timer-box" id="timer-display">30.0s</div>
+        <div class="hud-pill score-box" id="score-display">0</div>
+      </div>
+    </div>
+
+    <div class="gesture-badge" id="gesture-badge">✊ 拳で武器 • 時間内に中央の漢字に合う読み方を斬ろう！</div>
+
+    <!-- Start Overlay -->
+    <div class="overlay-screen" id="start-overlay">
+      <div class="modal-panel">
+        <h1>⚔️ Kiếm Ánh Sáng • 漢字スラッシュ</h1>
+        <p class="subtitle">制限時間内に、中央の漢字に合う「読み方（ひらがな）」のモンスターを斬り倒そう！</p>
+
+        <div class="data-bar">
+          <div class="data-status warn" id="json-status-text">JSONデータを読み込み中...</div>
+          <div class="mini-btn-row">
+            <button class="btn-mini" onclick="triggerJsonUpload()">📂 JSONファイルを選択</button>
+            <button class="btn-mini" onclick="downloadSampleJson()">⬇️ サンプルJSONを保存</button>
+          </div>
+          <div class="mini-btn-row">
+            <button class="btn-mini active-mode" id="preset-30s-btn" onclick="setTimerDuration(30)">⏱ 30秒 (30 giây)</button>
+            <button class="btn-mini" id="preset-60s-btn" onclick="setTimerDuration(60)">⏱ 1分 (1 phút)</button>
+          </div>
+        </div>
+
+        <ul class="guide-list">
+          <li>
+            <span class="jp-rule">🀄 ルール①（中央の漢字）：画面中央の漢字が現在のターゲットです。複数の読み方（readings）がある場合、どれか1つに一致すれば正解です。</span>
+            <span class="vi-sub">Chữ Kanji ở giữa là mục tiêu; nếu có nhiều cách đọc (readings), chém đúng 1 cách đọc hợp lệ là trúng.</span>
+          </li>
+          <li>
+            <span class="jp-rule">💥 ルール②（ハズレ時は吹っ飛んで残る）：違う読み方を斬っても消えず、遠くへ吹っ飛んで生き残ります。中央に触れても消えません。</span>
+            <span class="vi-sub">Chém sai cách đọc sẽ không biến mất mà văng bật ra xa và vẫn sống; quái chạm Kanji ở giữa không biến mất.</span>
+          </li>
+          <li>
+            <span class="jp-rule">⏱ ルール③（制限時間とゆったり出現）：30秒または1分以内に正解を見つけられなければゲームオーバー（再挑戦可能）。モンスターの出現ペースもゆっくりめです。</span>
+            <span class="vi-sub">Trong 30 giây hoặc 1 phút không tìm được cách đọc đúng sẽ thua và chơi lại; quái vật xuất hiện chậm hơn.</span>
+          </li>
+          <li>
+            <span class="jp-rule">✊ ルール④（武器とクモの糸）：グー（✊）またはマウス・タッチで武器（剣・杖・火玉・雷）を動かし、🤟サインでクモの糸を撃てます。</span>
+            <span class="vi-sub">Nắm tay (hoặc chuột/chạm) để dùng vũ khí Kiếm / Đũa phép / Cầu lửa / Tia sét; dùng ký hiệu 🤟 để bắn tơ.</span>
+          </li>
+        </ul>
+
+        <div class="btn-row">
+          <button class="btn-primary" id="start-camera-btn" onclick="startWithCamera()">📷 カメラで開始 (Bật camera)</button>
+          <button class="btn-secondary" id="start-pointer-btn" onclick="startWithPointer()">🖱️ マウス・タッチで開始</button>
+        </div>
+
+        <p class="privacy-note">カメラ映像はこの端末内のみで処理され、外部へ送信されません。</p>
+        <div class="status-msg" id="camera-status"></div>
+      </div>
+    </div>
+
+    <!-- Game Over Overlay -->
+    <div class="overlay-screen hidden" id="gameover-overlay">
+      <div class="modal-panel">
+        <h1>タイムアップ！時間内に見つかりませんでした</h1>
+        <p class="subtitle" id="timeout-reason-text">Hết giờ mà chưa tìm được quái vật tương ứng!</p>
+        <div class="final-score" id="final-score-text">0 点</div>
+        <div class="btn-row">
+          <button class="btn-primary" onclick="restartCurrentGame()">もう一度 (Chơi lại)</button>
+          <button class="btn-secondary" onclick="openStartScreen()">最初へ (Về màn hình đầu)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SAMPLE_JSON_DATA = [
+      { kanji: "日", readings: ["ひ", "にち", "じつ"], vi: "Ngày / Mặt trời" },
+      { kanji: "月", readings: ["つき", "がつ", "げつ"], vi: "Mặt trăng / Tháng" },
+      { kanji: "火", readings: ["ひ", "か"], vi: "Lửa / Thứ Ba" },
+      { kanji: "水", readings: ["みず", "すい"], vi: "Nước / Thứ Tư" },
+      { kanji: "木", readings: ["き", "もく"], vi: "Cây / Thứ Năm" },
+      { kanji: "金", readings: ["かね", "きん"], vi: "Vàng / Tiền / Thứ Sáu" },
+      { kanji: "山", readings: ["やま", "さん"], vi: "Núi" },
+      { kanji: "川", readings: ["かわ", "せん"], vi: "Sông" },
+      { kanji: "人", readings: ["ひと", "じん", "にん"], vi: "Người" },
+      { kanji: "生", readings: ["いき", "う", "せい", "しょう"], vi: "Sống / Sinh ra" }
+    ];
+
+    let kanjiBank = [];
+
+    const WEAPON_SHAPES = [
+      { id: "sword", label: "⚔️ 剣 (Kiếm)", glow: "#38bdf8" },
+      { id: "wand", label: "🪄 杖 (Đũa phép)", glow: "#c084fc" },
+      { id: "fireball", label: "🔥 火玉 (Cầu lửa)", glow: "#fb923c" },
+      { id: "lightning", label: "⚡ 雷 (Tia sét)", glow: "#facc15" }
+    ];
+    let weaponShapeIndex = 0;
+
+    let timerDurationSec = 30;
+    let remainingTimeSec = 30;
+
+    const videoEl = document.getElementById("webcam-video");
+    const canvas = document.getElementById("game-canvas");
+    const ctx = canvas.getContext("2d");
+
+    const scoreEl = document.getElementById("score-display");
+    const timerEl = document.getElementById("timer-display");
+    const timerCycleBtn = document.getElementById("timer-cycle-btn");
+    const preset30sBtn = document.getElementById("preset-30s-btn");
+    const preset60sBtn = document.getElementById("preset-60s-btn");
+    const gestureBadgeEl = document.getElementById("gesture-badge");
+    const startOverlay = document.getElementById("start-overlay");
+    const gameoverOverlay = document.getElementById("gameover-overlay");
+    const timeoutReasonEl = document.getElementById("timeout-reason-text");
+    const finalScoreEl = document.getElementById("final-score-text");
+    const cameraStatusEl = document.getElementById("camera-status");
+    const weaponCycleBtn = document.getElementById("weapon-cycle-btn");
+    const weaponToggleBtn = document.getElementById("sword-toggle-btn");
+    const musicBtn = document.getElementById("music-toggle-btn");
+    const jsonStatusEl = document.getElementById("json-status-text");
+    const jsonFileInput = document.getElementById("json-file-input");
+
+    let width = window.innerWidth;
+    let height = window.innerHeight;
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    function resize() {
+      width = window.innerWidth;
+      height = window.innerHeight;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    function updateTimerUi() {
+      const label = timerDurationSec === 60 ? "⏱ 1分" : "⏱ 30s";
+      timerCycleBtn.textContent = label;
+      preset30sBtn.classList.toggle("active-mode", timerDurationSec === 30);
+      preset60sBtn.classList.toggle("active-mode", timerDurationSec === 60);
+      timerEl.textContent = `${Math.max(0, remainingTimeSec).toFixed(1)}s`;
+      timerEl.classList.toggle("urgent", remainingTimeSec <= 7 && gameState === "playing");
+    }
+
+    function setTimerDuration(sec) {
+      timerDurationSec = sec === 60 ? 60 : 30;
+      remainingTimeSec = timerDurationSec;
+      updateTimerUi();
+    }
+
+    function cycleTimerDuration() {
+      setTimerDuration(timerDurationSec === 30 ? 60 : 30);
+      if (gameState === "playing") {
+        remainingTimeSec = timerDurationSec;
+        updateTimerUi();
+      }
+    }
+
+    function normalizeReadings(item) {
+      let list = [];
+      if (Array.isArray(item.readings)) {
+        list = item.readings.map((r) => String(r || "").trim()).filter(Boolean);
+      } else if (typeof item.readings === "string") {
+        list = item.readings.split(/[\/,|、]/).map((r) => r.trim()).filter(Boolean);
+      }
+      if (item.reading) {
+        const single = String(item.reading).trim();
+        if (single && !list.includes(single)) {
+          list.unshift(single);
+        }
+      }
+      return [...new Set(list)];
+    }
+
+    function applyJsonDataset(rawData, sourceLabel) {
+      if (!Array.isArray(rawData) || rawData.length === 0) {
+        throw new Error("JSONは1件以上の配列である必要があります。");
+      }
+
+      const validItems = rawData
+        .map((item) => ({
+          kanji: String(item.kanji || "").trim(),
+          readings: normalizeReadings(item),
+          vi: String(item.vi || item.meaning || "").trim()
+        }))
+        .filter((item) => item.kanji.length > 0 && item.readings.length > 0);
+
+      if (validItems.length === 0) {
+        throw new Error("各要素に 'kanji' と 'readings'（または 'reading'）が必要です。");
+      }
+
+      kanjiBank = validItems;
+      targetKanji = kanjiBank[Math.floor(Math.random() * kanjiBank.length)];
+      jsonStatusEl.textContent = `✅ ${sourceLabel} から ${kanjiBank.length} 語を読み込みました`;
+      jsonStatusEl.classList.remove("warn");
+    }
+
+    function triggerJsonUpload() {
+      jsonFileInput.value = "";
+      jsonFileInput.click();
+    }
+
+    jsonFileInput.addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const parsed = JSON.parse(String(ev.target.result || ""));
+          applyJsonDataset(parsed, file.name);
+          if (gameState === "playing") {
+            monsters = [];
+            spawnMonster(true, true);
+            spawnMonster(false, false);
+          }
+        } catch (err) {
+          jsonStatusEl.textContent = `⚠️ JSONエラー: ${err.message || "形式が不正です"}`;
+          jsonStatusEl.classList.add("warn");
+        }
+      };
+      reader.readAsText(file, "utf-8");
+    });
+
+    function downloadSampleJson() {
+      const blob = new Blob([JSON.stringify(SAMPLE_JSON_DATA, null, 2)], {
+        type: "application/json;charset=utf-8"
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "kanji_data.json";
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    async function autoLoadExternalJson() {
+      try {
+        const res = await fetch("./kanji_data.json", { cache: "no-store" });
+        if (!res.ok) throw new Error("kanji_data.json が見つかりません");
+        const data = await res.json();
+        applyJsonDataset(data, "kanji_data.json");
+      } catch (err) {
+        jsonStatusEl.textContent = "⚠️ JSONデータ未読込 — 「JSONファイルを選択」または「サンプルJSONを保存」を押してください。";
+        jsonStatusEl.classList.add("warn");
+      }
+    }
+
+    autoLoadExternalJson();
+
+    let audioCtx = null;
+    let musicEnabled = true;
+    let weaponEnabled = true;
+    let bgmTimer = null;
+
+    function ensureAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+    }
+
+    function playSlashSound() {
+      if (!musicEnabled) return;
+      ensureAudio();
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(920, now);
+      osc.frequency.exponentialRampToValueAtTime(210, now + 0.14);
+      gain.gain.setValueAtTime(0.18, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.15);
+    }
+
+    function playExplosionSound() {
+      if (!musicEnabled) return;
+      ensureAudio();
+      const now = audioCtx.currentTime;
+      const notes = [523.25, 659.25, 783.99, 1046.5];
+      notes.forEach((freq, idx) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, now + idx * 0.045);
+        gain.gain.setValueAtTime(0.16, now + idx * 0.045);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.045 + 0.22);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now + idx * 0.045);
+        osc.stop(now + idx * 0.045 + 0.23);
+      });
+    }
+
+    function playWrongSlashSound() {
+      if (!musicEnabled) return;
+      ensureAudio();
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(240, now);
+      osc.frequency.linearRampToValueAtTime(140, now + 0.18);
+      gain.gain.setValueAtTime(0.12, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.19);
+    }
+
+    function playWebSound() {
+      if (!musicEnabled) return;
+      ensureAudio();
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(340, now);
+      osc.frequency.exponentialRampToValueAtTime(1180, now + 0.12);
+      gain.gain.setValueAtTime(0.11, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.13);
+    }
+
+    function playTimeoutSound() {
+      if (!musicEnabled) return;
+      ensureAudio();
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(220, now);
+      osc.frequency.linearRampToValueAtTime(85, now + 0.45);
+      gain.gain.setValueAtTime(0.22, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.46);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.46);
+    }
+
+    function startBgmLoop() {
+      stopBgmLoop();
+      if (!musicEnabled) return;
+      const melody = [392.0, 440.0, 523.25, 659.25, 587.33, 523.25];
+      let step = 0;
+      bgmTimer = setInterval(() => {
+        if (!musicEnabled || gameState !== "playing") return;
+        ensureAudio();
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(melody[step % melody.length], now);
+        gain.gain.setValueAtTime(0.035, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.29);
+        step++;
+      }, 420);
+    }
+
+    function stopBgmLoop() {
+      if (bgmTimer) {
+        clearInterval(bgmTimer);
+        bgmTimer = null;
+      }
+    }
+
+    function toggleMusic() {
+      musicEnabled = !musicEnabled;
+      musicBtn.textContent = musicEnabled ? "🎵 音 (Nhạc)" : "🔇 消音 (Tắt)";
+      musicBtn.classList.toggle("off", !musicEnabled);
+      if (musicEnabled && gameState === "playing") {
+        startBgmLoop();
+      } else {
+        stopBgmLoop();
+      }
+    }
+
+    function toggleWeaponActive() {
+      weaponEnabled = !weaponEnabled;
+      weaponToggleBtn.textContent = weaponEnabled ? "武器: ON" : "武器: OFF";
+      weaponToggleBtn.classList.toggle("off", !weaponEnabled);
+    }
+
+    function cycleWeaponShape() {
+      weaponShapeIndex = (weaponShapeIndex + 1) % WEAPON_SHAPES.length;
+      const current = WEAPON_SHAPES[weaponShapeIndex];
+      weaponCycleBtn.textContent = current.label;
+    }
+
+    function speakJapaneseWord(text) {
+      if (!("speechSynthesis" in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = "ja-JP";
+        utter.rate = 0.92;
+        utter.pitch = 1.05;
+        window.speechSynthesis.speak(utter);
+      } catch (e) {}
+    }
+
+    let gameState = "menu";
+    let controlMode = "camera";
+    let score = 0;
+    let targetKanji = null;
+    let monsters = [];
+    let particles = [];
+    let webShots = [];
+    let slashTrail = [];
+    let lastSpawnTime = 0;
+    let lastWebTime = 0;
+    let lastWrongCooldown = 0;
+
+    let handPos = { x: width * 0.5, y: height * 0.65, active: false };
+    let prevHandPos = { x: width * 0.5, y: height * 0.65 };
+    let handAngle = -0.65;
+    let currentGesture = "none";
+    let pointerDown = false;
+    let cameraInstance = null;
+    let handsInstance = null;
+
+    const CENTER_RADIUS = 54;
+
+    function getCenterPos() {
+      return {
+        x: width * 0.5,
+        y: height * 0.54
+      };
+    }
+
+    function updateHud() {
+      scoreEl.textContent = String(score);
+      updateTimerUi();
+    }
+
+    function pickNextTargetKanji() {
+      if (kanjiBank.length === 0) return;
+      const candidates = kanjiBank.filter((item) => !targetKanji || item.kanji !== targetKanji.kanji);
+      const pool = candidates.length > 0 ? candidates : kanjiBank;
+      targetKanji = pool[Math.floor(Math.random() * pool.length)];
+      remainingTimeSec = timerDurationSec;
+      ensureMatchingMonsterExists();
+      updateTimerUi();
+    }
+
+    function ensureMatchingMonsterExists() {
+      if (!targetKanji) return;
+      const hasMatch = monsters.some((m) => targetKanji.readings.includes(m.reading));
+      if (!hasMatch) {
+        spawnMonster(true, true);
+      }
+    }
+
+    function resetGame() {
+      score = 0;
+      remainingTimeSec = timerDurationSec;
+      monsters = [];
+      particles = [];
+      webShots = [];
+      slashTrail = [];
+      targetKanji = kanjiBank[Math.floor(Math.random() * kanjiBank.length)];
+      lastSpawnTime = performance.now();
+      updateHud();
+    }
+
+    function startGame(mode) {
+      if (kanjiBank.length === 0) {
+        jsonStatusEl.textContent = "⚠️ 先にJSONファイルを読み込んでください！";
+        jsonStatusEl.classList.add("warn");
+        triggerJsonUpload();
+        return;
+      }
+      controlMode = mode;
+      resetGame();
+      gameState = "playing";
+      startOverlay.classList.add("hidden");
+      gameoverOverlay.classList.add("hidden");
+      spawnMonster(true, true);
+      spawnMonster(false, false);
+      startBgmLoop();
+      speakJapaneseWord(targetKanji.readings[0]);
+    }
+
+    function openStartScreen() {
+      gameState = "menu";
+      stopBgmLoop();
+      gameoverOverlay.classList.add("hidden");
+      startOverlay.classList.remove("hidden");
+      cameraStatusEl.textContent = "";
+      updateTimerUi();
+    }
+
+    function restartCurrentGame() {
+      startGame(controlMode);
+    }
+
+    function triggerGameOverTimeout() {
+      gameState = "gameover";
+      stopBgmLoop();
+      playTimeoutSound();
+      const validList = targetKanji ? targetKanji.readings.join(" / ") : "";
+      timeoutReasonEl.textContent = targetKanji
+        ? `Hết ${timerDurationSec}s mà chưa tìm được cách đọc của "${targetKanji.kanji}" (${validList})!`
+        : `Hết ${timerDurationSec}s!`;
+      finalScoreEl.textContent = `${score} 点`;
+      gameoverOverlay.classList.remove("hidden");
+    }
+
+    function spawnMonster(initialClose = false, forceMatchTarget = false) {
+      if (!targetKanji || kanjiBank.length === 0) return;
+
+      let chosenKanji = targetKanji.kanji;
+      let chosenReading = "";
+      let chosenVi = targetKanji.vi;
+
+      if (forceMatchTarget || Math.random() < 0.42) {
+        chosenKanji = targetKanji.kanji;
+        chosenReading = targetKanji.readings[Math.floor(Math.random() * targetKanji.readings.length)];
+        chosenVi = targetKanji.vi;
+      } else {
+        const distractorReadings = [];
+        for (const item of kanjiBank) {
+          if (item.kanji === targetKanji.kanji) continue;
+          for (const r of item.readings) {
+            if (!targetKanji.readings.includes(r)) {
+              distractorReadings.push({ kanji: item.kanji, reading: r, vi: item.vi });
+            }
+          }
+        }
+        if (distractorReadings.length > 0) {
+          const pick = distractorReadings[Math.floor(Math.random() * distractorReadings.length)];
+          chosenKanji = pick.kanji;
+          chosenReading = pick.reading;
+          chosenVi = pick.vi;
+        } else {
+          chosenReading = targetKanji.readings[Math.floor(Math.random() * targetKanji.readings.length)];
+        }
+      }
+
+      const angle = Math.random() * Math.PI * 2;
+      const maxDist = Math.hypot(width * 0.55, height * 0.55);
+      const startDist = initialClose ? maxDist * 0.72 : maxDist;
+      const center = getCenterPos();
+      const progress = initialClose ? 0.25 : 0;
+
+      monsters.push({
+        kanji: chosenKanji,
+        reading: chosenReading,
+        vi: chosenVi,
+        angle,
+        startDist,
+        x: center.x + Math.cos(angle) * startDist,
+        y: center.y + Math.sin(angle) * startDist,
+        progress,
+        speed: 0.075 + Math.min(0.06, score * 0.001) + Math.random() * 0.02,
+        baseRadius: 28,
+        maxRadius: 68,
+        snaredTimer: 0,
+        knockbackVx: 0,
+        knockbackVy: 0,
+        spinAngle: 0,
+        spinSpeed: 0,
+        wobble: Math.random() * Math.PI * 2,
+        hue: Math.floor(Math.random() * 360)
+      });
+    }
+
+    function createExplosion(x, y, hue, labelText, color = "#fbbf24") {
+      for (let i = 0; i < 24; i++) {
+        const a = (Math.PI * 2 * i) / 24 + (Math.random() - 0.5) * 0.3;
+        const spd = 2.5 + Math.random() * 6.5;
+        particles.push({
+          x,
+          y,
+          vx: Math.cos(a) * spd,
+          vy: Math.sin(a) * spd,
+          size: 4 + Math.random() * 6,
+          color: i % 2 === 0 ? `hsl(${hue}, 90%, 62%)` : color,
+          alpha: 1,
+          life: 1
+        });
+      }
+      if (labelText) {
+        particles.push({
+          x,
+          y: y - 10,
+          vx: 0,
+          vy: -1.4,
+          text: labelText,
+          color,
+          alpha: 1,
+          life: 1.45
+        });
+      }
+    }
+
+    function fireSpiderWeb(fromX, fromY) {
+      const now = performance.now();
+      if (now - lastWebTime < 380) return;
+      lastWebTime = now;
+
+      let target = null;
+      let bestDist = Infinity;
+      for (const m of monsters) {
+        const d = Math.hypot(m.x - fromX, m.y - fromY);
+        if (d < bestDist) {
+          bestDist = d;
+          target = m;
+        }
+      }
+
+      let vx = 0;
+      let vy = -14;
+      if (target) {
+        const dx = target.x - fromX;
+        const dy = target.y - fromY;
+        const len = Math.hypot(dx, dy) || 1;
+        vx = (dx / len) * 16;
+        vy = (dy / len) * 16;
+      }
+
+      webShots.push({
+        x: fromX,
+        y: fromY,
+        vx,
+        vy,
+        life: 55
+      });
+      playWebSound();
+    }
+
+    function classifyHandGesture(landmarks) {
+      const wrist = landmarks[0];
+      const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+      const indexExtended = dist(landmarks[8], wrist) > dist(landmarks[6], wrist) * 1.12;
+      const middleExtended = dist(landmarks[12], wrist) > dist(landmarks[10], wrist) * 1.12;
+      const ringExtended = dist(landmarks[16], wrist) > dist(landmarks[14], wrist) * 1.12;
+      const pinkyExtended = dist(landmarks[20], wrist) > dist(landmarks[18], wrist) * 1.12;
+
+      if (indexExtended && pinkyExtended && !middleExtended && !ringExtended) {
+        return "spider";
+      }
+
+      const extendedCount = [indexExtended, middleExtended, ringExtended, pinkyExtended].filter(Boolean).length;
+      if (extendedCount <= 1) {
+        return "fist";
+      }
+
+      return "open";
+    }
+
+    async function startWithCamera() {
+      if (kanjiBank.length === 0) {
+        jsonStatusEl.textContent = "⚠️ 先にJSONファイルを読み込んでください！";
+        jsonStatusEl.classList.add("warn");
+        triggerJsonUpload();
+        return;
+      }
+
+      ensureAudio();
+      cameraStatusEl.textContent = "カメラとハンドトラッキングを起動中...";
+
+      try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          throw new Error("ブラウザがカメラに対応していません。");
+        }
+
+        if (!handsInstance) {
+          handsInstance = new Hands({
+            locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+          });
+
+          handsInstance.setOptions({
+            maxNumHands: 1,
+            modelComplexity: 1,
+            minDetectionConfidence: 0.65,
+            minTrackingConfidence: 0.6
+          });
+
+          handsInstance.onResults((results) => {
+            if (controlMode !== "camera") return;
+
+            if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+              const lm = results.multiHandLandmarks[0];
+              const anchor = lm[9] || lm[8];
+              const nx = (1 - anchor.x) * width;
+              const ny = anchor.y * height;
+
+              prevHandPos.x = handPos.x;
+              prevHandPos.y = handPos.y;
+              handPos.x = nx;
+              handPos.y = ny;
+              handPos.active = true;
+
+              const dx = handPos.x - prevHandPos.x;
+              const dy = handPos.y - prevHandPos.y;
+              const moveSpeed = Math.hypot(dx, dy);
+
+              if (moveSpeed > 2) {
+                handAngle = Math.atan2(dy, dx);
+                slashTrail.push({ x: handPos.x, y: handPos.y, alpha: 0.85 });
+                if (moveSpeed > 18 && weaponEnabled && currentGesture === "fist") {
+                  playSlashSound();
+                }
+              }
+
+              currentGesture = classifyHandGesture(lm);
+
+              if (currentGesture === "spider" && gameState === "playing") {
+                const tip = lm[8];
+                fireSpiderWeb((1 - tip.x) * width, tip.y * height);
+              }
+
+              const activeShapeName = WEAPON_SHAPES[weaponShapeIndex].label;
+              if (currentGesture === "fist") {
+                gestureBadgeEl.textContent = `✊ ${activeShapeName} — 「${targetKanji.kanji}」の読み方を斬ろう！`;
+              } else if (currentGesture === "spider") {
+                gestureBadgeEl.textContent = "🤟 クモの糸発射 — モンスターを減速！";
+              } else {
+                gestureBadgeEl.textContent = `✋ グーで${activeShapeName} • 🤟 クモの糸`;
+              }
+            } else {
+              handPos.active = false;
+              currentGesture = "none";
+              if (gameState === "playing") {
+                gestureBadgeEl.textContent = "📷 カメラの前に手をかざしてください";
+              }
+            }
+          });
+        }
+
+        if (!cameraInstance) {
+          cameraInstance = new Camera(videoEl, {
+            onFrame: async () => {
+              if (handsInstance && controlMode === "camera") {
+                await handsInstance.send({ image: videoEl });
+              }
+            },
+            width: 640,
+            height: 480
+          });
+        }
+
+        await cameraInstance.start();
+        videoEl.classList.add("active");
+        cameraStatusEl.textContent = "";
+        startGame("camera");
+      } catch (err) {
+        console.warn("Camera fallback:", err);
+        cameraStatusEl.textContent = "カメラを起動できませんでした。マウス・タッチ操作に切り替えます。";
+        setTimeout(() => {
+          startGame("pointer");
+        }, 1200);
+      }
+    }
+
+    function startWithPointer() {
+      if (kanjiBank.length === 0) {
+        jsonStatusEl.textContent = "⚠️ 先にJSONファイルを読み込んでください！";
+        jsonStatusEl.classList.add("warn");
+        triggerJsonUpload();
+        return;
+      }
+      ensureAudio();
+      videoEl.classList.remove("active");
+      gestureBadgeEl.textContent = `🖱️ 「${targetKanji.kanji}」に合う読み方を斬ろう！`;
+      startGame("pointer");
+    }
+
+    function updatePointerPosition(clientX, clientY) {
+      prevHandPos.x = handPos.x;
+      prevHandPos.y = handPos.y;
+      handPos.x = clientX;
+      handPos.y = clientY;
+      handPos.active = true;
+      currentGesture = "pointer";
+
+      const dx = handPos.x - prevHandPos.x;
+      const dy = handPos.y - prevHandPos.y;
+      if (Math.hypot(dx, dy) > 1.5) {
+        handAngle = Math.atan2(dy, dx);
+        slashTrail.push({ x: handPos.x, y: handPos.y, alpha: 0.85 });
+      }
+    }
+
+    canvas.addEventListener("pointerdown", (e) => {
+      if (gameState !== "playing") return;
+      ensureAudio();
+      pointerDown = true;
+      updatePointerPosition(e.clientX, e.clientY);
+    });
+
+    canvas.addEventListener("pointermove", (e) => {
+      if (gameState !== "playing") return;
+      if (controlMode === "pointer" || pointerDown) {
+        updatePointerPosition(e.clientX, e.clientY);
+      }
+    });
+
+    window.addEventListener("pointerup", () => {
+      pointerDown = false;
+    });
+
+    function handleSlashMonster(m, idx, now) {
+      if (!m || !targetKanji) return;
+
+      if (targetKanji.readings.includes(m.reading)) {
+        score += 10;
+        updateHud();
+        playExplosionSound();
+        speakJapaneseWord(m.reading);
+        createExplosion(m.x, m.y, m.hue, `✓ ${targetKanji.kanji} = ${m.reading}`, "#34d399");
+        monsters.splice(idx, 1);
+        pickNextTargetKanji();
+        if (controlMode === "pointer") {
+          gestureBadgeEl.textContent = `🖱️ 「${targetKanji.kanji}」に合う読み方を斬ろう！`;
+        }
+      } else {
+        // Chém không đúng: quái vật KHÔNG biến mất, văng bật ra xa và vẫn sống
+        if (now - lastWrongCooldown > 420) {
+          lastWrongCooldown = now;
+          playWrongSlashSound();
+
+          const center = getCenterPos();
+          let pushAngle = Math.atan2(m.y - center.y, m.x - center.x);
+          const slashDx = handPos.x - prevHandPos.x;
+          const slashDy = handPos.y - prevHandPos.y;
+          if (Math.hypot(slashDx, slashDy) > 3) {
+            pushAngle = Math.atan2(slashDy, slashDx);
+          }
+
+          m.progress = 0;
+          m.angle = pushAngle;
+          m.knockbackVx = Math.cos(pushAngle) * 26;
+          m.knockbackVy = Math.sin(pushAngle) * 26;
+          m.spinSpeed = (Math.random() < 0.5 ? -1 : 1) * 9;
+          m.snaredTimer = 0.55;
+
+          createExplosion(
+            m.x,
+            m.y,
+            350,
+            `✗ 「${m.reading}」≠「${targetKanji.kanji}」`,
+            "#fb7185"
+          );
+        }
+      }
+    }
+
+    function updateGame(dt, now) {
+      if (gameState !== "playing") return;
+
+      remainingTimeSec -= dt;
+      updateTimerUi();
+      if (remainingTimeSec <= 0) {
+        remainingTimeSec = 0;
+        updateTimerUi();
+        triggerGameOverTimeout();
+        return;
+      }
+
+      // Quái vật xuất hiện chậm hơn (khoảng 2.6s - 3.6s, tối đa 4 con trên màn hình)
+      const spawnInterval = Math.max(2500, 3600 - score * 8);
+      if (now - lastSpawnTime > spawnInterval && monsters.length < 4) {
+        spawnMonster(false, false);
+        lastSpawnTime = now;
+      }
+
+      const center = getCenterPos();
+
+      for (let i = monsters.length - 1; i >= 0; i--) {
+        const m = monsters[i];
+        m.wobble += dt * 4.2;
+
+        if (m.knockbackVx !== 0 || m.knockbackVy !== 0) {
+          m.x += m.knockbackVx * dt * 28;
+          m.y += m.knockbackVy * dt * 28;
+          m.knockbackVx *= Math.pow(0.08, dt);
+          m.knockbackVy *= Math.pow(0.08, dt);
+          m.spinAngle += m.spinSpeed * dt;
+          m.spinSpeed *= Math.pow(0.15, dt);
+
+          const distFromCenter = Math.hypot(m.x - center.x, m.y - center.y);
+          m.progress = Math.max(0, Math.min(0.85, 1 - distFromCenter / Math.max(1, m.startDist)));
+
+          if (Math.hypot(m.knockbackVx, m.knockbackVy) < 0.45) {
+            m.knockbackVx = 0;
+            m.knockbackVy = 0;
+            m.angle = Math.atan2(m.y - center.y, m.x - center.x);
+          }
+        } else {
+          if (m.snaredTimer > 0) {
+            m.snaredTimer -= dt;
+          } else {
+            m.progress += m.speed * dt;
+          }
+
+          // Quái vật chạm chữ Kanji ở giữa KHÔNG biến mất, mà vòng lại để tiếp tục di chuyển
+          if (m.progress >= 1) {
+            m.progress = 0;
+            m.angle = (m.angle + 0.55) % (Math.PI * 2);
+          }
+
+          const currentDist = Math.max(CENTER_RADIUS + m.baseRadius, m.startDist * (1 - m.progress));
+          m.x = center.x + Math.cos(m.angle) * currentDist + Math.sin(m.wobble) * 3;
+          m.y = center.y + Math.sin(m.angle) * currentDist + Math.cos(m.wobble) * 3;
+        }
+
+        m.radius = m.baseRadius + (m.maxRadius - m.baseRadius) * Math.min(1, m.progress);
+
+        const canSlash =
+          (controlMode === "camera" && handPos.active && weaponEnabled && currentGesture === "fist") ||
+          (controlMode === "pointer" && handPos.active);
+
+        if (canSlash) {
+          const dHand = Math.hypot(m.x - handPos.x, m.y - handPos.y);
+          const tipX = handPos.x + Math.cos(handAngle) * 78;
+          const tipY = handPos.y + Math.sin(handAngle) * 78;
+          const dTip = Math.hypot(m.x - tipX, m.y - tipY);
+
+          if (dHand < m.radius + 22 || dTip < m.radius + 24) {
+            handleSlashMonster(m, i, now);
+          }
+        }
+      }
+
+      for (let i = webShots.length - 1; i >= 0; i--) {
+        const w = webShots[i];
+        w.x += w.vx;
+        w.y += w.vy;
+        w.life -= 1;
+
+        let hitMonster = false;
+        for (let j = monsters.length - 1; j >= 0; j--) {
+          const m = monsters[j];
+          if (Math.hypot(m.x - w.x, m.y - w.y) < m.radius + 16) {
+            m.progress = Math.max(0, m.progress - 0.22);
+            m.snaredTimer = 1.1;
+            hitMonster = true;
+            break;
+          }
+        }
+
+        if (hitMonster || w.life <= 0) {
+          webShots.splice(i, 1);
+        }
+      }
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx || 0;
+        p.y += p.vy || 0;
+        p.life -= dt * 1.15;
+        p.alpha = Math.max(0, p.life);
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+
+      for (let i = slashTrail.length - 1; i >= 0; i--) {
+        slashTrail[i].alpha -= dt * 3.8;
+        if (slashTrail[i].alpha <= 0) slashTrail.splice(i, 1);
+      }
+    }
+
+    function drawCenterKanji(now) {
+      if (!targetKanji) return;
+      const center = getCenterPos();
+      const pulse = 1 + Math.sin(now * 0.005) * 0.045;
+
+      ctx.save();
+      ctx.translate(center.x, center.y);
+      ctx.scale(pulse, pulse);
+
+      const grad = ctx.createRadialGradient(0, 0, 10, 0, 0, CENTER_RADIUS * 1.65);
+      grad.addColorStop(0, "rgba(251, 191, 36, 0.35)");
+      grad.addColorStop(0.6, "rgba(56, 189, 248, 0.22)");
+      grad.addColorStop(1, "rgba(56, 189, 248, 0)");
+
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(0, 0, CENTER_RADIUS * 1.65, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
+      ctx.strokeStyle = "#fbbf24";
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, CENTER_RADIUS, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.font = "900 44px 'Noto Sans JP', sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText(targetKanji.kanji, 0, targetKanji.vi ? -4 : 0);
+
+      if (targetKanji.vi) {
+        ctx.font = "800 11px 'Nunito', sans-serif";
+        ctx.fillStyle = "#fbbf24";
+        ctx.fillText(targetKanji.vi, 0, 30);
+      }
+
+      ctx.restore();
+    }
+
+    function drawMonsters() {
+      monsters.forEach((m) => {
+        ctx.save();
+        ctx.translate(m.x, m.y);
+        if (m.spinAngle) {
+          ctx.rotate(m.spinAngle);
+        }
+
+        ctx.fillStyle = `hsla(${m.hue}, 88%, 58%, 0.22)`;
+        ctx.beginPath();
+        ctx.arc(0, 0, m.radius * 1.22, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = `hsl(${m.hue}, 74%, 46%)`;
+        ctx.strokeStyle = m.snaredTimer > 0 ? "#e2e8f0" : "#ffffff";
+        ctx.lineWidth = m.snaredTimer > 0 ? 4 : 2.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, m.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        const readingSize = Math.max(18, Math.round(m.radius * 0.56));
+        ctx.font = `900 ${readingSize}px 'Noto Sans JP', sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = "#fef08a";
+        ctx.strokeStyle = "rgba(15, 23, 42, 0.92)";
+        ctx.lineWidth = 4;
+        ctx.strokeText(m.reading, 0, 0);
+        ctx.fillText(m.reading, 0, 0);
+
+        if (m.snaredTimer > 0) {
+          ctx.strokeStyle = "rgba(241, 245, 249, 0.9)";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(0, 0, m.radius * 0.95, 0, Math.PI * 2);
+          ctx.moveTo(-m.radius * 0.9, 0);
+          ctx.lineTo(m.radius * 0.9, 0);
+          ctx.moveTo(0, -m.radius * 0.9);
+          ctx.lineTo(0, m.radius * 0.9);
+          ctx.stroke();
+        }
+
+        ctx.restore();
+      });
+    }
+
+    function drawWeaponByShape(shapeId, glowColor) {
+      ctx.shadowColor = glowColor;
+      ctx.shadowBlur = 18;
+
+      if (shapeId === "sword") {
+        ctx.fillStyle = "#fbbf24";
+        ctx.fillRect(-18, -4, 18, 8);
+        ctx.fillStyle = "#f59e0b";
+        ctx.fillRect(-2, -12, 6, 24);
+        ctx.fillStyle = "#e0f2fe";
+        ctx.beginPath();
+        ctx.moveTo(4, -5);
+        ctx.lineTo(86, 0);
+        ctx.lineTo(4, 5);
+        ctx.closePath();
+        ctx.fill();
+      } else if (shapeId === "wand") {
+        ctx.strokeStyle = "#e9d5ff";
+        ctx.lineWidth = 6;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(-16, 0);
+        ctx.lineTo(66, 0);
+        ctx.stroke();
+
+        ctx.fillStyle = "#f472b6";
+        ctx.beginPath();
+        ctx.arc(72, 0, 12, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (shapeId === "fireball") {
+        const grad = ctx.createRadialGradient(28, 0, 4, 28, 0, 34);
+        grad.addColorStop(0, "#fef08a");
+        grad.addColorStop(0.5, "#fb923c");
+        grad.addColorStop(1, "rgba(239, 68, 68, 0)");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(28, 0, 34, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (shapeId === "lightning") {
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 5;
+        ctx.lineJoin = "round";
+        ctx.beginPath();
+        ctx.moveTo(-10, -8);
+        ctx.lineTo(18, 6);
+        ctx.lineTo(14, -6);
+        ctx.lineTo(44, 10);
+        ctx.lineTo(40, -4);
+        ctx.lineTo(78, 2);
+        ctx.stroke();
+      }
+    }
+
+    function drawSlashAndWeapon() {
+      const shape = WEAPON_SHAPES[weaponShapeIndex];
+
+      for (let i = 1; i < slashTrail.length; i++) {
+        const p0 = slashTrail[i - 1];
+        const p1 = slashTrail[i];
+        ctx.strokeStyle = shape.glow;
+        ctx.globalAlpha = Math.max(0, p1.alpha * 0.75);
+        ctx.lineWidth = 8 * p1.alpha;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(p0.x, p0.y);
+        ctx.lineTo(p1.x, p1.y);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+
+      if (!handPos.active) return;
+
+      const showWeapon =
+        weaponEnabled &&
+        ((controlMode === "camera" && currentGesture === "fist") || controlMode === "pointer");
+
+      ctx.save();
+      ctx.translate(handPos.x, handPos.y);
+
+      if (showWeapon) {
+        ctx.rotate(handAngle);
+        drawWeaponByShape(shape.id, shape.glow);
+      } else {
+        ctx.strokeStyle = currentGesture === "spider" ? "#f8fafc" : "#fbbf24";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, 0, 16, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+
+    function drawWebsAndParticles() {
+      webShots.forEach((w) => {
+        ctx.save();
+        ctx.strokeStyle = "rgba(248, 250, 252, 0.88)";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(w.x, w.y, 12, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      });
+
+      particles.forEach((p) => {
+        ctx.save();
+        ctx.globalAlpha = p.alpha;
+        if (p.text) {
+          ctx.font = "800 19px 'Noto Sans JP', 'Nunito', sans-serif";
+          ctx.fillStyle = p.color || "#fbbf24";
+          ctx.strokeStyle = "#0f172a";
+          ctx.lineWidth = 4;
+          ctx.textAlign = "center";
+          ctx.strokeText(p.text, p.x, p.y);
+          ctx.fillText(p.text, p.x, p.y);
+        } else {
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      });
+    }
+
+    let lastFrameTime = performance.now();
+    function renderLoop(now) {
+      const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
+      lastFrameTime = now;
+
+      updateGame(dt, now);
+
+      ctx.clearRect(0, 0, width, height);
+      drawCenterKanji(now);
+      drawMonsters();
+      drawWebsAndParticles();
+      drawSlashAndWeapon();
+
+      requestAnimationFrame(renderLoop);
+    }
+
+    updateTimerUi();
+    requestAnimationFrame(renderLoop);
+  </script>
+</body>
+</html>

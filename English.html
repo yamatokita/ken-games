@@ -1,0 +1,1233 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>えいごであそぼう！ Kids English 🌟</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Kid-friendly Japanese & English rounded fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=M+PLUS+Rounded+1c:wght@500;700;800&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+    <!-- Canvas Confetti for celebration -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'M PLUS Rounded 1c', 'Nunito', sans-serif;
+            background-color: #FFFBEB;
+            background-image: radial-gradient(#FDE68A 2px, transparent 2px);
+            background-size: 28px 28px;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            overflow-x: hidden;
+        }
+
+        .font-en {
+            font-family: 'Fredoka', 'Nunito', sans-serif;
+        }
+
+        .font-jp {
+            font-family: 'M PLUS Rounded 1c', sans-serif;
+        }
+
+        /* 3D Tactile Kid-Friendly Buttons */
+        .btn-3d {
+            transition: all 0.12s cubic-bezier(0.34, 1.56, 0.64, 1);
+            box-shadow: 0 6px 0 rgba(0, 0, 0, 0.16);
+        }
+        .btn-3d:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 0 rgba(0, 0, 0, 0.16);
+        }
+        .btn-3d:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.16);
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0.88); opacity: 0; }
+            70% { transform: scale(1.03); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop {
+            animation: popIn 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-8px); }
+        }
+        .animate-float {
+            animation: float 3s ease-in-out infinite;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-8px); }
+            40%, 80% { transform: translateX(8px); }
+        }
+        .animate-shake {
+            animation: shake 0.4s ease-in-out;
+        }
+
+        @keyframes pulseGlow {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.07); }
+        }
+        .animate-pulse-slow {
+            animation: pulseGlow 2s infinite;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col text-slate-800">
+
+    <!-- ========================================================= -->
+    <!-- TOP HEADER                                                -->
+    <!-- ========================================================= -->
+    <header class="bg-gradient-to-r from-amber-400 via-orange-400 to-rose-400 text-white shadow-lg sticky top-0 z-30 rounded-b-3xl">
+        <div class="max-w-5xl mx-auto px-3 sm:px-5 py-3 flex items-center justify-between gap-2">
+            <!-- Home / Brand Button -->
+            <button onclick="goHome()" class="flex items-center gap-2 sm:gap-3 bg-white/20 hover:bg-white/30 active:scale-95 transition px-3 py-2 rounded-2xl backdrop-blur-sm">
+                <span class="text-2xl sm:text-3xl">🌈</span>
+                <div class="text-left">
+                    <h1 class="font-jp text-base sm:text-xl font-extrabold leading-tight drop-shadow">えいごであそぼう！</h1>
+                    <p class="font-en text-[11px] sm:text-xs text-amber-100 font-bold tracking-wide">Fun English for Kids</p>
+                </div>
+            </button>
+
+            <!-- Controls: Speed Toggle, Parent Data Import, Star Counter -->
+            <div class="flex items-center gap-1.5 sm:gap-2.5">
+                <!-- Speech Speed Toggle (ゆっくり / ふつう) -->
+                <button id="speed-toggle" onclick="toggleSpeechSpeed()" title="はなすはやさ (Speech Speed)" class="bg-white/25 hover:bg-white/35 px-2.5 sm:px-3 py-2 rounded-2xl font-bold text-xs sm:text-sm flex items-center gap-1 transition">
+                    <span id="speed-icon">🐢</span>
+                    <span id="speed-label" class="hidden sm:inline">ゆっくり</span>
+                </button>
+
+                <!-- Katakana Hint Toggle (カタカナ) -->
+                <button id="kana-toggle" onclick="toggleKanaHint()" title="カタカナのヒント (Katakana Hint)" class="bg-white/25 hover:bg-white/35 px-2.5 sm:px-3 py-2 rounded-2xl font-bold text-xs sm:text-sm flex items-center gap-1 transition">
+                    <span>あ</span>
+                    <span id="kana-label" class="hidden md:inline">カタカナON</span>
+                </button>
+
+                <!-- Parent Data Import / Manage Button -->
+                <button onclick="openDataModal()" title="おうちのかたへ：データついか" class="bg-white/25 hover:bg-white/35 px-2.5 sm:px-3 py-2 rounded-2xl font-bold text-xs sm:text-sm flex items-center gap-1 transition">
+                    <span>⚙️</span>
+                    <span class="hidden md:inline">データついか</span>
+                </button>
+
+                <!-- Star Counter Badge (ほし) -->
+                <div class="bg-white text-amber-500 px-3 sm:px-4 py-1.5 sm:py-2 rounded-2xl shadow-inner flex items-center gap-1 font-en font-bold text-base sm:text-xl border-2 border-amber-200">
+                    <span class="text-lg sm:text-2xl animate-bounce">⭐</span>
+                    <span id="total-stars">0</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- ========================================================= -->
+    <!-- MAIN CONTENT AREA                                         -->
+    <!-- ========================================================= -->
+    <main class="flex-grow max-w-5xl w-full mx-auto px-4 py-6 sm:py-8 flex flex-col justify-center">
+
+        <!-- ===================================================== -->
+        <!-- SCREEN 1: TOPIC SELECTION (HOME)                      -->
+        <!-- ===================================================== -->
+        <section id="screen-home" class="animate-pop">
+            <div class="text-center mb-6 sm:mb-8">
+                <div class="inline-block bg-white px-5 py-2 rounded-full shadow-sm border-2 border-amber-200 mb-3">
+                    <span class="text-sm sm:text-base font-extrabold text-orange-500">👋 こんにちは！きょうは なにを まなぶ？</span>
+                </div>
+                <h2 class="font-jp text-2xl sm:text-4xl font-extrabold text-slate-800">すきな テーマを えらぼう！🎨</h2>
+                <p class="font-en text-sm sm:text-base font-bold text-slate-400 mt-1">Choose a topic to start!</p>
+            </div>
+
+            <!-- Topics Grid -->
+            <div id="topics-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+                <!-- Populated dynamically by JS -->
+            </div>
+        </section>
+
+        <!-- ===================================================== -->
+        <!-- SCREEN 2: MODE SELECTION (FLASHCARDS vs QUIZ)         -->
+        <!-- ===================================================== -->
+        <section id="screen-mode" class="hidden animate-pop max-w-2xl mx-auto w-full">
+            <button onclick="goHome()" class="mb-6 inline-flex items-center gap-2 bg-white hover:bg-slate-50 text-slate-700 font-extrabold px-4 py-2.5 rounded-2xl shadow border-2 border-slate-200 transition active:scale-95">
+                <span class="text-xl">⬅️</span> もどる (Back)
+            </button>
+
+            <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-xl border-4 border-amber-200 text-center">
+                <div id="mode-topic-icon" class="text-6xl sm:text-7xl mb-3 animate-float">🦁</div>
+                <h2 id="mode-topic-title" class="font-jp text-3xl sm:text-4xl font-extrabold text-slate-800 mb-1">どうぶつ</h2>
+                <p id="mode-topic-en" class="font-en text-xl sm:text-2xl font-bold text-orange-500 mb-2">Animals</p>
+                <p id="mode-topic-desc" class="text-slate-500 font-bold mb-8">たのしく えいごを おぼえよう！</p>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
+                    <!-- Flashcards Mode -->
+                    <button onclick="startFlashcards()" class="btn-3d bg-gradient-to-b from-sky-400 to-blue-500 text-white p-6 rounded-3xl flex flex-col items-center justify-center gap-3 border-2 border-sky-300">
+                        <span class="text-5xl bg-white/25 p-4 rounded-2xl">📖</span>
+                        <div>
+                            <div class="font-jp text-2xl font-extrabold">カードでまなぶ</div>
+                            <div class="font-en text-sky-100 text-sm font-bold mt-0.5">Flashcards & Listen</div>
+                        </div>
+                    </button>
+
+                    <!-- Quiz Mode -->
+                    <button onclick="startQuiz()" class="btn-3d bg-gradient-to-b from-emerald-400 to-green-500 text-white p-6 rounded-3xl flex flex-col items-center justify-center gap-3 border-2 border-emerald-300">
+                        <span class="text-5xl bg-white/25 p-4 rounded-2xl">🎮</span>
+                        <div>
+                            <div class="font-jp text-2xl font-extrabold">クイズであそぶ</div>
+                            <div class="font-en text-emerald-100 text-sm font-bold mt-0.5">Fun Quiz Game ⭐</div>
+                        </div>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================== -->
+        <!-- SCREEN 3: FLASHCARDS LEARNING                         -->
+        <!-- ===================================================== -->
+        <section id="screen-flashcard" class="hidden animate-pop max-w-xl mx-auto w-full">
+            <div class="flex items-center justify-between mb-4">
+                <button onclick="backToMode()" class="inline-flex items-center gap-2 bg-white hover:bg-slate-50 text-slate-700 font-extrabold px-4 py-2 rounded-2xl shadow border-2 border-slate-200 transition active:scale-95">
+                    <span>⬅️</span> もどる
+                </button>
+                <div id="fc-progress" class="bg-amber-100 text-amber-800 font-en font-bold px-4 py-1.5 rounded-full border-2 border-amber-300 text-base sm:text-lg">
+                    1 / 8
+                </div>
+            </div>
+
+            <!-- Main Flashcard Box -->
+            <div class="bg-white rounded-[2rem] p-6 sm:p-8 shadow-2xl border-4 border-sky-300 text-center relative overflow-hidden">
+                <!-- Top-right Audio Button -->
+                <button onclick="speakCurrentWord()" aria-label="Listen" class="absolute top-4 right-4 bg-amber-100 hover:bg-amber-200 text-amber-600 p-3 rounded-2xl transition active:scale-90 shadow-sm">
+                    <svg class="w-7 h-7" fill="currentColor" viewBox="0 0 24 24"><path d="M14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77zm-4 0h-2.59l-5 5H2v6h3.41l5 5H10V3.23zM16.5 12c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/></svg>
+                </button>
+
+                <!-- Emoji / Visual Illustration -->
+                <div onclick="speakCurrentWord()" class="cursor-pointer my-3 sm:my-5 flex items-center justify-center">
+                    <div id="fc-visual" class="w-40 h-40 sm:w-48 sm:h-48 rounded-3xl bg-sky-50 border-4 border-sky-100 flex items-center justify-center text-8xl sm:text-9xl shadow-inner animate-float select-none transition-transform hover:scale-105">
+                        🐶
+                    </div>
+                </div>
+
+                <!-- English Word -->
+                <h3 id="fc-english" class="font-en text-4xl sm:text-5xl font-bold text-blue-600 tracking-wide mb-1">
+                    Dog
+                </h3>
+
+                <!-- Katakana Pronunciation Hint -->
+                <p id="fc-kana" class="font-jp text-slate-400 font-bold text-base sm:text-lg mb-3">
+                    ドッグ
+                </p>
+
+                <!-- Japanese Meaning -->
+                <div class="inline-block bg-amber-100 text-amber-900 px-6 py-2 rounded-2xl font-jp font-extrabold text-xl sm:text-2xl mb-6 border-2 border-amber-200">
+                    <span id="fc-japanese">いぬ</span>
+                </div>
+
+                <!-- Big Listen Button -->
+                <div>
+                    <button onclick="speakCurrentWord()" class="btn-3d w-full sm:w-auto bg-gradient-to-r from-amber-400 to-orange-500 text-white font-jp text-xl sm:text-2xl font-extrabold px-8 py-4 rounded-2xl inline-flex items-center justify-center gap-3 border-2 border-amber-300">
+                        <span class="text-2xl sm:text-3xl">🔊</span>
+                        <span>おとを きく (Listen)</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Prev / Next Navigation -->
+            <div class="grid grid-cols-2 gap-4 mt-6">
+                <button id="btn-prev-card" onclick="prevCard()" class="btn-3d bg-white hover:bg-slate-50 text-slate-700 font-jp text-lg sm:text-xl font-extrabold py-4 rounded-2xl border-2 border-slate-200 flex items-center justify-center gap-2 disabled:opacity-40 disabled:pointer-events-none">
+                    <span>⬅️</span> まえへ
+                </button>
+                <button id="btn-next-card" onclick="nextCard()" class="btn-3d bg-gradient-to-r from-sky-400 to-blue-500 text-white font-jp text-lg sm:text-xl font-extrabold py-4 rounded-2xl border-2 border-sky-300 flex items-center justify-center gap-2">
+                    <span id="btn-next-text">つぎへ</span> <span>➡️</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- ===================================================== -->
+        <!-- SCREEN 4: QUIZ GAME                                   -->
+        <!-- ===================================================== -->
+        <section id="screen-quiz" class="hidden animate-pop max-w-2xl mx-auto w-full">
+            <div class="flex items-center justify-between mb-4">
+                <button onclick="backToMode()" class="inline-flex items-center gap-2 bg-white hover:bg-slate-50 text-slate-700 font-extrabold px-4 py-2 rounded-2xl shadow border-2 border-slate-200 transition active:scale-95">
+                    <span>⬅️</span> やめる
+                </button>
+
+                <div class="flex items-center gap-2">
+                    <span id="quiz-progress" class="bg-emerald-100 text-emerald-800 font-en font-bold px-4 py-1.5 rounded-full border-2 border-emerald-300 text-base">
+                        1 / 6
+                    </span>
+                    <span id="quiz-score-badge" class="bg-amber-100 text-amber-800 font-en font-bold px-4 py-1.5 rounded-full border-2 border-amber-300 text-base">
+                        ⭐ 0
+                    </span>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-[2rem] p-5 sm:p-8 shadow-xl border-4 border-emerald-300 text-center">
+                <p id="quiz-instruction" class="font-jp text-slate-700 font-extrabold text-lg sm:text-xl mb-4">
+                    🎧 おとを きいて えらぼう！
+                </p>
+
+                <!-- Question Prompt -->
+                <div id="quiz-prompt-area" class="mb-5 flex flex-col items-center justify-center"></div>
+
+                <!-- Inline Feedback Message -->
+                <div id="quiz-feedback" class="h-10 mb-3 flex items-center justify-center font-jp text-xl sm:text-2xl font-extrabold transition-all"></div>
+
+                <!-- 4 Options Grid -->
+                <div id="quiz-options" class="grid grid-cols-2 gap-3 sm:gap-5"></div>
+            </div>
+        </section>
+
+        <!-- ===================================================== -->
+        <!-- SCREEN 5: COMPLETION CELEBRATION                      -->
+        <!-- ===================================================== -->
+        <section id="screen-complete" class="hidden animate-pop max-w-lg mx-auto w-full text-center">
+            <div class="bg-white rounded-[2rem] p-8 shadow-2xl border-4 border-amber-300">
+                <div class="text-7xl sm:text-8xl mb-4 animate-bounce">🏆</div>
+                <h2 id="complete-title" class="font-jp text-3xl sm:text-4xl font-extrabold text-orange-500 mb-2">
+                    よくできました！
+                </h2>
+                <p id="complete-message" class="font-jp text-slate-600 font-bold text-lg mb-6">
+                    とっても じょうずに できたね！
+                </p>
+
+                <div class="bg-amber-50 border-2 border-amber-200 rounded-3xl p-4 mb-8 inline-block px-8">
+                    <div class="text-xs font-extrabold text-amber-700 tracking-wider mb-1">ゲットした ほし (STARS)</div>
+                    <div class="font-en text-4xl font-bold text-amber-500 flex items-center justify-center gap-2">
+                        <span>+</span><span id="earned-stars">5</span><span>⭐</span>
+                    </div>
+                </div>
+
+                <div class="flex flex-col sm:flex-row gap-3 justify-center">
+                    <button onclick="replayCurrentMode()" class="btn-3d bg-gradient-to-r from-emerald-400 to-green-500 text-white font-jp text-xl font-extrabold px-6 py-4 rounded-2xl border-2 border-emerald-300">
+                        🔄 もういちど
+                    </button>
+                    <button onclick="goHome()" class="btn-3d bg-gradient-to-r from-amber-400 to-orange-500 text-white font-jp text-xl font-extrabold px-6 py-4 rounded-2xl border-2 border-amber-300">
+                        🏠 テーマをえらぶ
+                    </button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- ========================================================= -->
+    <!-- PARENT DATA IMPORT / MANAGEMENT MODAL                     -->
+    <!-- ========================================================= -->
+    <div id="data-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl border-4 border-amber-300 animate-pop my-auto max-h-[90vh] overflow-y-auto">
+            <!-- Modal Header -->
+            <div class="flex items-center justify-between border-b-2 border-slate-100 pb-4 mb-5">
+                <div>
+                    <h3 class="font-jp text-xl sm:text-2xl font-extrabold text-slate-800 flex items-center gap-2">
+                        <span>⚙️</span> おうちのかたへ：データついか・管理
+                    </h3>
+                    <p class="text-xs sm:text-sm text-slate-500 font-bold mt-0.5">
+                        CSV / JSON ファイルの読み込みや、テキスト貼り付けで単語を追加できます
+                    </p>
+                </div>
+                <button onclick="closeDataModal()" class="bg-slate-100 hover:bg-slate-200 text-slate-600 w-10 h-10 rounded-full font-extrabold text-xl flex items-center justify-center">
+                    ✕
+                </button>
+            </div>
+
+            <!-- Current Data Summary -->
+            <div class="bg-amber-50 border-2 border-amber-200 rounded-2xl p-3.5 mb-5 flex flex-wrap items-center justify-between gap-2">
+                <div class="text-sm font-extrabold text-amber-900">
+                    📚 現在のデータ：<span id="stats-topics" class="text-orange-600">5</span> テーマ / <span id="stats-words" class="text-orange-600">40</span> 単語
+                </div>
+                <div class="flex gap-2">
+                    <button onclick="downloadSampleCSV()" class="bg-white hover:bg-amber-100 text-amber-800 border border-amber-300 text-xs font-extrabold px-3 py-1.5 rounded-xl transition">
+                        📥 サンプルCSV
+                    </button>
+                    <button onclick="downloadSampleJSON()" class="bg-white hover:bg-amber-100 text-amber-800 border border-amber-300 text-xs font-extrabold px-3 py-1.5 rounded-xl transition">
+                        📥 サンプルJSON
+                    </button>
+                </div>
+            </div>
+
+            <!-- Method 1: File Upload (.csv / .json) -->
+            <div class="mb-5">
+                <label class="block text-sm font-extrabold text-slate-700 mb-2">
+                    ① ファイルから読み込む（.csv または .json）
+                </label>
+                <div class="border-2 border-dashed border-sky-300 bg-sky-50/60 rounded-2xl p-4 text-center">
+                    <input type="file" id="import-file-input" accept=".csv,.json,.txt" onchange="handleFileUpload(event)" class="block w-full text-sm text-slate-600 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-extrabold file:bg-sky-500 file:text-white hover:file:bg-sky-600 cursor-pointer" />
+                </div>
+            </div>
+
+            <!-- Method 2: Paste CSV or JSON directly -->
+            <div class="mb-5">
+                <div class="flex items-center justify-between mb-1.5">
+                    <label for="import-textarea" class="text-sm font-extrabold text-slate-700">
+                        ② テキストを直接入力・貼り付け（CSV形式 または JSON形式）
+                    </label>
+                    <button onclick="fillExampleText()" class="text-xs font-extrabold text-sky-600 hover:underline">
+                        例を入力する
+                    </button>
+                </div>
+                <p class="text-xs text-slate-400 font-bold mb-2">
+                    CSV書式：<code class="bg-slate-100 px-1.5 py-0.5 rounded text-slate-600">テーマ名(日), 英語, カタカナ, 日本語, 絵文字</code>（1行に1単語）
+                </p>
+                <textarea id="import-textarea" rows="4" placeholder="のりもの, Car, カー, くるま, 🚗&#10;のりもの, Train, トレイン, でんしゃ, 🚃&#10;たべもの, Sushi, スシ, おすし, 🍣" class="w-full rounded-2xl border-2 border-slate-200 focus:border-amber-400 focus:outline-none p-3 text-sm font-mono text-slate-700"></textarea>
+
+                <!-- Status Message inside Modal -->
+                <div id="import-status" class="mt-2 text-sm font-extrabold hidden"></div>
+
+                <div class="flex flex-wrap gap-2 mt-3">
+                    <button onclick="importFromTextarea('merge')" class="bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-sm px-4 py-2.5 rounded-xl shadow transition">
+                        ➕ 既存のテーマに追加する
+                    </button>
+                    <button onclick="importFromTextarea('replace')" class="bg-sky-500 hover:bg-sky-600 text-white font-extrabold text-sm px-4 py-2.5 rounded-xl shadow transition">
+                        🔄 新しいデータで上書きする
+                    </button>
+                </div>
+            </div>
+
+            <!-- Footer Actions: Export Current & Reset -->
+            <div class="border-t-2 border-slate-100 pt-4 flex flex-wrap items-center justify-between gap-3">
+                <button onclick="exportCurrentJSON()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs sm:text-sm px-4 py-2.5 rounded-xl transition">
+                    💾 現在のデータを保存 (JSON)
+                </button>
+                <button onclick="resetToDefaultData()" class="bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 font-extrabold text-xs sm:text-sm px-4 py-2.5 rounded-xl transition">
+                    🗑️ 初期データにもどす (Reset)
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="text-center py-4 text-slate-400 text-xs sm:text-sm font-bold">
+        えいごであそぼう！🎈 え や ボタンを タッチして おとを きいてね！
+    </footer>
+
+    <!-- ========================================================= -->
+    <!-- JAVASCRIPT LOGIC                                          -->
+    <!-- ========================================================= -->
+    <script>
+        // ---------------------------------------------------------
+        // 1. DEFAULT STARTER TOPICS (ENGLISH + JAPANESE ONLY)
+        // ---------------------------------------------------------
+        const DEFAULT_TOPICS = [
+            {
+                id: 'animals',
+                title: 'どうぶつ',
+                enTitle: 'Animals',
+                icon: '🦁',
+                color: 'from-amber-400 to-orange-500',
+                border: 'border-amber-300',
+                desc: 'かわいい どうぶつたちの なまえ！',
+                words: [
+                    { en: 'Dog', kana: 'ドッグ', ja: 'いぬ', visual: '🐶' },
+                    { en: 'Cat', kana: 'キャット', ja: 'ねこ', visual: '🐱' },
+                    { en: 'Lion', kana: 'ライオン', ja: 'ライオン', visual: '🦁' },
+                    { en: 'Elephant', kana: 'エレファント', ja: 'ぞう', visual: '🐘' },
+                    { en: 'Rabbit', kana: 'ラビット', ja: 'うさぎ', visual: '🐰' },
+                    { en: 'Monkey', kana: 'モンキー', ja: 'さる', visual: '🐵' },
+                    { en: 'Bear', kana: 'ベアー', ja: 'くま', visual: '🐻' },
+                    { en: 'Penguin', kana: 'ペンギン', ja: 'ペンギン', visual: '🐧' }
+                ]
+            },
+            {
+                id: 'fruits',
+                title: 'くだもの',
+                enTitle: 'Fruits',
+                icon: '🍓',
+                color: 'from-rose-400 to-pink-500',
+                border: 'border-rose-300',
+                desc: 'おいしくて あまい くだもの！',
+                words: [
+                    { en: 'Apple', kana: 'アップル', ja: 'りんご', visual: '🍎' },
+                    { en: 'Banana', kana: 'バナナ', ja: 'バナナ', visual: '🍌' },
+                    { en: 'Strawberry', kana: 'ストロベリー', ja: 'いちご', visual: '🍓' },
+                    { en: 'Grape', kana: 'グレープ', ja: 'ぶどう', visual: '🍇' },
+                    { en: 'Watermelon', kana: 'ウォーターメロン', ja: 'すいか', visual: '🍉' },
+                    { en: 'Orange', kana: 'オレンジ', ja: 'オレンジ', visual: '🍊' },
+                    { en: 'Peach', kana: 'ピーチ', ja: 'もも', visual: '🍑' },
+                    { en: 'Pineapple', kana: 'パイナップル', ja: 'パイナップル', visual: '🍍' }
+                ]
+            },
+            {
+                id: 'colors',
+                title: 'いろ',
+                enTitle: 'Colors',
+                icon: '🎨',
+                color: 'from-purple-400 to-indigo-500',
+                border: 'border-purple-300',
+                desc: 'きれいな いろを えいごで いおう！',
+                words: [
+                    { en: 'Red', kana: 'レッド', ja: 'あか', visual: '🔴', colorHex: '#EF4444' },
+                    { en: 'Blue', kana: 'ブルー', ja: 'あお', visual: '🔵', colorHex: '#3B82F6' },
+                    { en: 'Yellow', kana: 'イエロー', ja: 'きいろ', visual: '🟡', colorHex: '#FACC15' },
+                    { en: 'Green', kana: 'グリーン', ja: 'みどり', visual: '🟢', colorHex: '#22C55E' },
+                    { en: 'Pink', kana: 'ピンク', ja: 'ピンク', visual: '🩷', colorHex: '#F472B6' },
+                    { en: 'Orange', kana: 'オレンジ', ja: 'オレンジいろ', visual: '🟠', colorHex: '#F97316' },
+                    { en: 'Purple', kana: 'パープル', ja: 'むらさき', visual: '🟣', colorHex: '#A855F7' },
+                    { en: 'Black', kana: 'ブラック', ja: 'くろ', visual: '⚫', colorHex: '#1E293B' }
+                ]
+            },
+            {
+                id: 'numbers',
+                title: 'すうじ',
+                enTitle: 'Numbers',
+                icon: '🔢',
+                color: 'from-sky-400 to-blue-500',
+                border: 'border-sky-300',
+                desc: '1 から 8 まで かぞえてみよう！',
+                words: [
+                    { en: 'One', kana: 'ワン', ja: 'いち (1)', visual: '1️⃣' },
+                    { en: 'Two', kana: 'ツー', ja: 'に (2)', visual: '2️⃣' },
+                    { en: 'Three', kana: 'スリー', ja: 'さん (3)', visual: '3️⃣' },
+                    { en: 'Four', kana: 'フォー', ja: 'よん (4)', visual: '4️⃣' },
+                    { en: 'Five', kana: 'ファイブ', ja: 'ご (5)', visual: '5️⃣' },
+                    { en: 'Six', kana: 'シックス', ja: 'ろく (6)', visual: '6️⃣' },
+                    { en: 'Seven', kana: 'セブン', ja: 'なな (7)', visual: '7️⃣' },
+                    { en: 'Eight', kana: 'エイト', ja: 'はち (8)', visual: '8️⃣' }
+                ]
+            },
+            {
+                id: 'family',
+                title: 'かぞく',
+                enTitle: 'Family',
+                icon: '👨‍👩‍👧‍👦',
+                color: 'from-emerald-400 to-teal-500',
+                border: 'border-emerald-300',
+                desc: 'だいすきな かぞくの よびかた！',
+                words: [
+                    { en: 'Mom', kana: 'マム', ja: 'おかあさん', visual: '👩' },
+                    { en: 'Dad', kana: 'ダッド', ja: 'おとうさん', visual: '👨' },
+                    { en: 'Baby', kana: 'ベイビー', ja: 'あかちゃん', visual: '👶' },
+                    { en: 'Grandma', kana: 'グランマ', ja: 'おばあちゃん', visual: '👵' },
+                    { en: 'Grandpa', kana: 'グランパ', ja: 'おじいちゃん', visual: '👴' },
+                    { en: 'Sister', kana: 'シスター', ja: 'おねえさん・いもうと', visual: '👧' },
+                    { en: 'Brother', kana: 'ブラザー', ja: 'おにいさん・おとうと', visual: '👦' }
+                ]
+            }
+        ];
+
+        const STORAGE_TOPICS_KEY = 'jp_kids_en_topics_v1';
+        const STORAGE_STARS_KEY = 'jp_kids_en_stars_v1';
+
+        // ---------------------------------------------------------
+        // 2. APPLICATION STATE
+        // ---------------------------------------------------------
+        let topics = loadTopicsFromStorage();
+        let totalStars = parseInt(localStorage.getItem(STORAGE_STARS_KEY) || '0', 10);
+        let currentTopic = null;
+        let currentMode = null;
+        let isSlowSpeech = true;
+        let showKatakana = true;
+
+        let cardIndex = 0;
+        let quizQuestions = [];
+        let quizIndex = 0;
+        let quizScore = 0;
+        let isAnswering = false;
+
+        function loadTopicsFromStorage() {
+            try {
+                const saved = localStorage.getItem(STORAGE_TOPICS_KEY);
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+                }
+            } catch (e) {
+                console.warn('Storage load error:', e);
+            }
+            return JSON.parse(JSON.stringify(DEFAULT_TOPICS));
+        }
+
+        function saveTopicsToStorage() {
+            localStorage.setItem(STORAGE_TOPICS_KEY, JSON.stringify(topics));
+            updateDataStats();
+        }
+
+        // ---------------------------------------------------------
+        // 3. WEB AUDIO API SOUND EFFECTS & WEB SPEECH API
+        // ---------------------------------------------------------
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        let audioCtx = null;
+
+        function initAudio() {
+            if (!audioCtx) audioCtx = new AudioContextClass();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+        }
+
+        function playSoundEffect(type) {
+            try {
+                initAudio();
+                const now = audioCtx.currentTime;
+
+                if (type === 'click') {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(520, now);
+                    osc.frequency.exponentialRampToValueAtTime(780, now + 0.08);
+                    gain.gain.setValueAtTime(0.15, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.08);
+                } else if (type === 'correct') {
+                    // Japanese quiz show style "Pin-Pon!" (B5 -> G5 or D5 -> A5)
+                    const notes = [659.25, 880];
+                    notes.forEach((freq, idx) => {
+                        const osc = audioCtx.createOscillator();
+                        const gain = audioCtx.createGain();
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(freq, now + idx * 0.12);
+                        gain.gain.setValueAtTime(0.25, now + idx * 0.12);
+                        gain.gain.exponentialRampToValueAtTime(0.01, now + idx * 0.12 + 0.35);
+                        osc.connect(gain);
+                        gain.connect(audioCtx.destination);
+                        osc.start(now + idx * 0.12);
+                        osc.stop(now + idx * 0.12 + 0.35);
+                    });
+                } else if (type === 'wrong') {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(240, now);
+                    osc.frequency.linearRampToValueAtTime(180, now + 0.25);
+                    gain.gain.setValueAtTime(0.2, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.28);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.28);
+                } else if (type === 'win') {
+                    const melody = [523.25, 659.25, 783.99, 1046.50];
+                    melody.forEach((freq, idx) => {
+                        const osc = audioCtx.createOscillator();
+                        const gain = audioCtx.createGain();
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(freq, now + idx * 0.13);
+                        gain.gain.setValueAtTime(0.25, now + idx * 0.13);
+                        gain.gain.exponentialRampToValueAtTime(0.01, now + idx * 0.13 + 0.45);
+                        osc.connect(gain);
+                        gain.connect(audioCtx.destination);
+                        osc.start(now + idx * 0.13);
+                        osc.stop(now + idx * 0.13 + 0.45);
+                    });
+                }
+            } catch (e) {
+                console.warn('Audio error:', e);
+            }
+        }
+
+        let preferredVoice = null;
+        function loadVoices() {
+            if (!('speechSynthesis' in window)) return;
+            const voices = window.speechSynthesis.getVoices();
+            preferredVoice = voices.find(v => v.lang === 'en-US' && (v.name.includes('Samantha') || v.name.includes('Google') || v.name.includes('Natural')))
+                || voices.find(v => v.lang.startsWith('en-US'))
+                || voices.find(v => v.lang.startsWith('en'));
+        }
+        if ('speechSynthesis' in window) {
+            window.speechSynthesis.onvoiceschanged = loadVoices;
+            loadVoices();
+        }
+
+        function speakEnglish(text) {
+            if (!('speechSynthesis' in window)) return;
+            window.speechSynthesis.cancel();
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'en-US';
+            if (preferredVoice) utterance.voice = preferredVoice;
+            utterance.rate = isSlowSpeech ? 0.72 : 0.95;
+            utterance.pitch = 1.1;
+            window.speechSynthesis.speak(utterance);
+        }
+
+        function toggleSpeechSpeed() {
+            isSlowSpeech = !isSlowSpeech;
+            playSoundEffect('click');
+            document.getElementById('speed-icon').textContent = isSlowSpeech ? '🐢' : '🐇';
+            document.getElementById('speed-label').textContent = isSlowSpeech ? 'ゆっくり' : 'ふつう';
+        }
+
+        function toggleKanaHint() {
+            showKatakana = !showKatakana;
+            playSoundEffect('click');
+            document.getElementById('kana-label').textContent = showKatakana ? 'カタカナON' : 'カタカナOFF';
+            if (currentMode === 'flashcard' && currentTopic) {
+                renderFlashcard();
+            }
+        }
+
+        // ---------------------------------------------------------
+        // 4. NAVIGATION & TOPIC RENDERING
+        // ---------------------------------------------------------
+        function updateStarsDisplay() {
+            document.getElementById('total-stars').textContent = totalStars;
+            localStorage.setItem(STORAGE_STARS_KEY, totalStars.toString());
+        }
+
+        function addStars(amount) {
+            totalStars += amount;
+            updateStarsDisplay();
+        }
+
+        function showScreen(screenId) {
+            const screens = ['screen-home', 'screen-mode', 'screen-flashcard', 'screen-quiz', 'screen-complete'];
+            screens.forEach(id => {
+                const el = document.getElementById(id);
+                if (id === screenId) {
+                    el.classList.remove('hidden');
+                    el.classList.remove('animate-pop');
+                    void el.offsetWidth;
+                    el.classList.add('animate-pop');
+                } else {
+                    el.classList.add('hidden');
+                }
+            });
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function goHome() {
+            playSoundEffect('click');
+            if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+            renderTopics();
+            showScreen('screen-home');
+        }
+
+        function backToMode() {
+            playSoundEffect('click');
+            if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+            showScreen('screen-mode');
+        }
+
+        function renderTopics() {
+            const grid = document.getElementById('topics-grid');
+            grid.innerHTML = '';
+
+            const colorPalettes = [
+                { color: 'from-amber-400 to-orange-500', border: 'border-amber-300' },
+                { color: 'from-rose-400 to-pink-500', border: 'border-rose-300' },
+                { color: 'from-purple-400 to-indigo-500', border: 'border-purple-300' },
+                { color: 'from-sky-400 to-blue-500', border: 'border-sky-300' },
+                { color: 'from-emerald-400 to-teal-500', border: 'border-emerald-300' }
+            ];
+
+            topics.forEach((topic, idx) => {
+                const palette = colorPalettes[idx % colorPalettes.length];
+                const bgGrad = topic.color || palette.color;
+                const borderCol = topic.border || palette.border;
+
+                const card = document.createElement('button');
+                card.className = `btn-3d bg-white rounded-3xl p-5 sm:p-6 text-left border-4 ${borderCol} flex items-center sm:flex-col sm:text-center gap-4 sm:gap-3 hover:bg-amber-50/40`;
+                card.onclick = () => selectTopic(topic.id);
+
+                card.innerHTML = `
+                    <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-3xl bg-gradient-to-br ${bgGrad} flex items-center justify-center text-5xl sm:text-6xl shadow-md shrink-0">
+                        ${topic.icon || '🌟'}
+                    </div>
+                    <div class="flex-grow">
+                        <div class="inline-block bg-slate-100 text-slate-600 text-xs font-extrabold px-2.5 py-0.5 rounded-full mb-1">
+                            ${topic.words.length} ことば
+                        </div>
+                        <h3 class="font-jp text-2xl sm:text-3xl font-extrabold text-slate-800">${topic.title}</h3>
+                        <p class="font-en text-base sm:text-lg font-bold text-orange-500">${topic.enTitle || ''}</p>
+                        <p class="text-slate-500 text-xs sm:text-sm font-bold mt-1 hidden sm:block">${topic.desc || 'たのしく まなぼう！'}</p>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        function selectTopic(topicId) {
+            playSoundEffect('click');
+            currentTopic = topics.find(t => t.id === topicId);
+            if (!currentTopic) return;
+
+            document.getElementById('mode-topic-icon').textContent = currentTopic.icon || '🌟';
+            document.getElementById('mode-topic-title').textContent = currentTopic.title;
+            document.getElementById('mode-topic-en').textContent = currentTopic.enTitle || '';
+            document.getElementById('mode-topic-desc').textContent = currentTopic.desc || 'たのしく えいごを おぼえよう！';
+
+            if (currentTopic.enTitle) speakEnglish(currentTopic.enTitle);
+            showScreen('screen-mode');
+        }
+
+        // ---------------------------------------------------------
+        // 5. FLASHCARDS MODE
+        // ---------------------------------------------------------
+        function startFlashcards() {
+            playSoundEffect('click');
+            currentMode = 'flashcard';
+            cardIndex = 0;
+            showScreen('screen-flashcard');
+            renderFlashcard();
+        }
+
+        function renderFlashcard() {
+            const word = currentTopic.words[cardIndex];
+            const total = currentTopic.words.length;
+
+            document.getElementById('fc-progress').textContent = `${cardIndex + 1} / ${total}`;
+            document.getElementById('fc-english').textContent = word.en;
+
+            const kanaEl = document.getElementById('fc-kana');
+            if (showKatakana && word.kana) {
+                kanaEl.textContent = word.kana;
+                kanaEl.classList.remove('hidden');
+            } else {
+                kanaEl.classList.add('hidden');
+            }
+
+            document.getElementById('fc-japanese').textContent = word.ja;
+
+            const visualBox = document.getElementById('fc-visual');
+            visualBox.textContent = word.visual || '✨';
+            if (word.colorHex) {
+                visualBox.style.backgroundColor = word.colorHex;
+                visualBox.style.borderColor = '#E2E8F0';
+            } else {
+                visualBox.style.backgroundColor = '#F0F9FF';
+                visualBox.style.borderColor = '#E0F2FE';
+            }
+
+            document.getElementById('btn-prev-card').disabled = (cardIndex === 0);
+            document.getElementById('btn-next-text').textContent = (cardIndex === total - 1) ? 'おわり！' : 'つぎへ';
+
+            setTimeout(() => speakEnglish(word.en), 250);
+        }
+
+        function speakCurrentWord() {
+            if (!currentTopic) return;
+            const word = currentTopic.words[cardIndex];
+            speakEnglish(word.en);
+
+            const visualBox = document.getElementById('fc-visual');
+            visualBox.classList.remove('scale-110');
+            void visualBox.offsetWidth;
+            visualBox.classList.add('scale-110');
+            setTimeout(() => visualBox.classList.remove('scale-110'), 250);
+        }
+
+        function prevCard() {
+            if (cardIndex > 0) {
+                playSoundEffect('click');
+                cardIndex--;
+                renderFlashcard();
+            }
+        }
+
+        function nextCard() {
+            playSoundEffect('click');
+            if (cardIndex < currentTopic.words.length - 1) {
+                cardIndex++;
+                renderFlashcard();
+            } else {
+                finishActivity('flashcard', 3);
+            }
+        }
+
+        // ---------------------------------------------------------
+        // 6. QUIZ GAME MODE
+        // ---------------------------------------------------------
+        function shuffleArray(arr) {
+            const copy = [...arr];
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+        }
+
+        function startQuiz() {
+            playSoundEffect('click');
+            currentMode = 'quiz';
+            quizIndex = 0;
+            quizScore = 0;
+
+            const shuffledWords = shuffleArray(currentTopic.words);
+            const selectedWords = shuffledWords.slice(0, Math.min(6, shuffledWords.length));
+
+            quizQuestions = selectedWords.map((targetWord, idx) => {
+                // Gather distractors from current topic (or other topics if fewer than 4 words)
+                let pool = currentTopic.words.filter(w => w.en !== targetWord.en);
+                if (pool.length < 3) {
+                    const allOther = topics.flatMap(t => t.words).filter(w => w.en !== targetWord.en);
+                    pool = [...pool, ...shuffleArray(allOther)];
+                }
+                const distractors = shuffleArray(pool).slice(0, 3);
+                const options = shuffleArray([targetWord, ...distractors]);
+                const qType = (idx % 2 === 0) ? 'listen' : 'picture';
+
+                return { target: targetWord, options, type: qType };
+            });
+
+            showScreen('screen-quiz');
+            renderQuizQuestion();
+        }
+
+        function renderQuizQuestion() {
+            isAnswering = false;
+            const q = quizQuestions[quizIndex];
+            const total = quizQuestions.length;
+
+            document.getElementById('quiz-progress').textContent = `${quizIndex + 1} / ${total}`;
+            document.getElementById('quiz-score-badge').textContent = `⭐ ${quizScore}`;
+            document.getElementById('quiz-feedback').textContent = '';
+
+            const instructionEl = document.getElementById('quiz-instruction');
+            const promptArea = document.getElementById('quiz-prompt-area');
+            const optionsArea = document.getElementById('quiz-options');
+            optionsArea.innerHTML = '';
+
+            if (q.type === 'listen') {
+                instructionEl.textContent = '🎧 おとを きいて ただしい えを えらぼう！';
+                promptArea.innerHTML = `
+                    <button onclick="speakEnglish('${q.target.en.replace(/'/g, "\\'")}')" class="btn-3d bg-gradient-to-r from-amber-400 to-orange-500 text-white px-7 py-4 rounded-3xl flex items-center gap-3 border-2 border-amber-300 animate-pulse-slow">
+                        <span class="text-4xl">🔊</span>
+                        <div class="text-left">
+                            <div class="font-en text-2xl sm:text-3xl font-bold">${q.target.en}</div>
+                            <div class="font-jp text-xs text-amber-100 font-bold">タッチして もういちど きく</div>
+                        </div>
+                    </button>
+                `;
+
+                q.options.forEach(opt => {
+                    const btn = document.createElement('button');
+                    btn.className = 'btn-3d bg-sky-50 hover:bg-sky-100 border-4 border-sky-200 rounded-3xl p-4 sm:p-5 flex flex-col items-center justify-center gap-2 transition';
+                    btn.innerHTML = `
+                        <span class="text-5xl sm:text-6xl">${opt.visual || '✨'}</span>
+                        <span class="font-jp text-sm sm:text-base font-extrabold text-slate-600">${opt.ja}</span>
+                    `;
+                    btn.onclick = () => handleQuizAnswer(btn, opt.en === q.target.en, q.target);
+                    optionsArea.appendChild(btn);
+                });
+
+                setTimeout(() => speakEnglish(q.target.en), 250);
+            } else {
+                instructionEl.textContent = '👀 えを みて えいごを えらぼう！';
+                const bgStyle = q.target.colorHex ? `style="background-color: ${q.target.colorHex}"` : '';
+                promptArea.innerHTML = `
+                    <div onclick="speakEnglish('${q.target.en.replace(/'/g, "\\'")}')" ${bgStyle} class="cursor-pointer w-28 h-28 sm:w-32 sm:h-32 rounded-3xl bg-emerald-50 border-4 border-emerald-200 flex items-center justify-center text-6xl sm:text-7xl shadow-inner animate-float">
+                        ${q.target.visual || '✨'}
+                    </div>
+                    <div class="font-jp text-sm font-extrabold text-slate-500 mt-2">（${q.target.ja}）</div>
+                `;
+
+                q.options.forEach(opt => {
+                    const btn = document.createElement('button');
+                    btn.className = 'btn-3d bg-purple-50 hover:bg-purple-100 border-4 border-purple-200 rounded-3xl py-5 px-4 flex flex-col items-center justify-center gap-1 transition';
+                    btn.innerHTML = `
+                        <span class="font-en text-2xl sm:text-3xl font-bold text-slate-800">${opt.en}</span>
+                        ${(showKatakana && opt.kana) ? `<span class="font-jp text-xs font-bold text-slate-400">${opt.kana}</span>` : ''}
+                    `;
+                    btn.onclick = () => handleQuizAnswer(btn, opt.en === q.target.en, q.target);
+                    optionsArea.appendChild(btn);
+                });
+            }
+        }
+
+        function handleQuizAnswer(btnElement, isCorrect, targetWord) {
+            if (isAnswering) return;
+            const feedbackEl = document.getElementById('quiz-feedback');
+
+            if (isCorrect) {
+                isAnswering = true;
+                playSoundEffect('correct');
+                speakEnglish(targetWord.en);
+
+                btnElement.className = 'btn-3d bg-emerald-400 border-4 border-emerald-600 text-white rounded-3xl p-4 sm:p-5 flex flex-col items-center justify-center gap-1 scale-105 transition';
+                btnElement.querySelectorAll('span').forEach(s => s.classList.add('text-white'));
+
+                quizScore += 2;
+                document.getElementById('quiz-score-badge').textContent = `⭐ ${quizScore}`;
+
+                const praises = ['🎉 せいかい！すごいね！', '🌟 やったね！だいせいかい！', '👏 ピンポーン！じょうず！', '🥳 ばっちりだね！'];
+                feedbackEl.textContent = praises[Math.floor(Math.random() * praises.length)];
+                feedbackEl.className = 'h-10 mb-3 flex items-center justify-center font-jp text-xl sm:text-2xl font-extrabold text-emerald-600 animate-bounce';
+
+                fireMiniConfetti();
+
+                setTimeout(() => {
+                    quizIndex++;
+                    if (quizIndex < quizQuestions.length) {
+                        renderQuizQuestion();
+                    } else {
+                        finishActivity('quiz', quizScore);
+                    }
+                }, 1400);
+            } else {
+                playSoundEffect('wrong');
+                btnElement.classList.remove('animate-shake');
+                void btnElement.offsetWidth;
+                btnElement.classList.add('animate-shake', 'bg-rose-100', 'border-rose-400', 'opacity-70');
+
+                feedbackEl.textContent = '🤔 おしい！もういちど えらんでみよう！';
+                feedbackEl.className = 'h-10 mb-3 flex items-center justify-center font-jp text-lg sm:text-xl font-extrabold text-rose-500';
+            }
+        }
+
+        // ---------------------------------------------------------
+        // 7. CELEBRATION & CONFETTI
+        // ---------------------------------------------------------
+        function fireMiniConfetti() {
+            if (typeof confetti === 'function') {
+                confetti({ particleCount: 35, spread: 60, origin: { y: 0.7 } });
+            }
+        }
+
+        function fireBigConfetti() {
+            if (typeof confetti === 'function') {
+                confetti({ particleCount: 100, spread: 80, origin: { y: 0.6 } });
+                setTimeout(() => {
+                    confetti({ particleCount: 60, angle: 60, spread: 55, origin: { x: 0 } });
+                    confetti({ particleCount: 60, angle: 120, spread: 55, origin: { x: 1 } });
+                }, 300);
+            }
+        }
+
+        function finishActivity(mode, starsEarned) {
+            playSoundEffect('win');
+            addStars(starsEarned);
+            fireBigConfetti();
+
+            document.getElementById('earned-stars').textContent = starsEarned;
+            if (mode === 'flashcard') {
+                document.getElementById('complete-title').textContent = 'カード ぜんぶ みたよ！📖';
+                document.getElementById('complete-message').textContent = `「${currentTopic.title}」の ことばを たくさん おぼえたね！`;
+            } else {
+                document.getElementById('complete-title').textContent = 'クイズ クリア！🏆';
+                document.getElementById('complete-message').textContent = `「${currentTopic.title}」の クイズ よくがんばったね！`;
+            }
+
+            showScreen('screen-complete');
+        }
+
+        function replayCurrentMode() {
+            if (currentMode === 'flashcard') startFlashcards();
+            else startQuiz();
+        }
+
+        // ---------------------------------------------------------
+        // 8. PARENT DATA IMPORT / EXPORT SYSTEM (CSV & JSON)
+        // ---------------------------------------------------------
+        function openDataModal() {
+            playSoundEffect('click');
+            updateDataStats();
+            document.getElementById('import-status').classList.add('hidden');
+            document.getElementById('data-modal').classList.remove('hidden');
+        }
+
+        function closeDataModal() {
+            playSoundEffect('click');
+            document.getElementById('data-modal').classList.add('hidden');
+        }
+
+        function updateDataStats() {
+            const totalWords = topics.reduce((sum, t) => sum + (t.words ? t.words.length : 0), 0);
+            document.getElementById('stats-topics').textContent = topics.length;
+            document.getElementById('stats-words').textContent = totalWords;
+        }
+
+        function showImportStatus(msg, isError = false) {
+            const el = document.getElementById('import-status');
+            el.textContent = msg;
+            el.className = `mt-2 text-sm font-extrabold ${isError ? 'text-rose-600' : 'text-emerald-600'}`;
+            el.classList.remove('hidden');
+        }
+
+        function fillExampleText() {
+            document.getElementById('import-textarea').value =
+`のりもの, Car, カー, くるま, 🚗
+のりもの, Train, トレイン, でんしゃ, 🚃
+のりもの, Airplane, エアプレイン, ひこうき, ✈️
+のりもの, Bus, バス, バス, 🚌
+たべもの, Sushi, スシ, おすし, 🍣
+たべもの, Rice ball, ライスボール, おにぎり, 🍙
+たべもの, Bread, ブレッド, パン, 🍞
+たべもの, Milk, ミルク, ぎゅうにゅう, 🥛`;
+        }
+
+        // Parse either JSON array of topics or CSV lines (TopicJP, English, Katakana, Japanese, Emoji)
+        function parseImportedText(rawText) {
+            const trimmed = rawText.trim();
+            if (!trimmed) throw new Error('データが入力されていません。');
+
+            // 1) Try JSON format first
+            if (trimmed.startsWith('[') || trimmed.startsWith('{')) {
+                const parsed = JSON.parse(trimmed);
+                const list = Array.isArray(parsed) ? parsed : [parsed];
+                const validTopics = list.filter(t => t.title && Array.isArray(t.words) && t.words.length > 0).map((t, i) => ({
+                    id: t.id || `custom_${Date.now()}_${i}`,
+                    title: String(t.title),
+                    enTitle: String(t.enTitle || ''),
+                    icon: String(t.icon || t.words[0].visual || '🌟'),
+                    desc: String(t.desc || 'あたらしい テーマ！'),
+                    words: t.words.map(w => ({
+                        en: String(w.en || '').trim(),
+                        kana: String(w.kana || '').trim(),
+                        ja: String(w.ja || '').trim(),
+                        visual: String(w.visual || '✨').trim(),
+                        colorHex: w.colorHex || undefined
+                    })).filter(w => w.en && w.ja)
+                }));
+                if (validTopics.length === 0) throw new Error('JSONの形式が正しくありません。');
+                return validTopics;
+            }
+
+            // 2) Parse CSV format: TopicJP, English, Katakana, Japanese, Emoji
+            const lines = trimmed.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+            const topicMap = new Map();
+
+            lines.forEach((line, idx) => {
+                // Skip header line if present
+                if (idx === 0 && (line.toLowerCase().includes('english') || line.includes('テーマ'))) return;
+
+                const cols = line.split(',').map(c => c.trim());
+                if (cols.length < 3) return;
+
+                let topicName, en, kana, ja, visual;
+                if (cols.length >= 5) {
+                    [topicName, en, kana, ja, visual] = cols;
+                } else if (cols.length === 4) {
+                    // Topic, English, Japanese, Emoji
+                    [topicName, en, ja, visual] = cols;
+                    kana = '';
+                } else {
+                    // Topic, English, Japanese
+                    [topicName, en, ja] = cols;
+                    kana = '';
+                    visual = '✨';
+                }
+
+                if (!topicName || !en || !ja) return;
+
+                if (!topicMap.has(topicName)) {
+                    topicMap.set(topicName, {
+                        id: `custom_${topicName}_${Date.now()}`,
+                        title: topicName,
+                        enTitle: '',
+                        icon: visual || '🌟',
+                        desc: 'ついかした テーマ！',
+                        words: []
+                    });
+                }
+                topicMap.get(topicName).words.push({
+                    en,
+                    kana: kana || '',
+                    ja,
+                    visual: visual || '✨'
+                });
+            });
+
+            const result = Array.from(topicMap.values());
+            if (result.length === 0) {
+                throw new Error('有効な行が見つかりませんでした。「テーマ, 英語, カタカナ, 日本語, 絵文字」の形式で入力してください。');
+            }
+            return result;
+        }
+
+        function applyImportedTopics(newTopics, mode) {
+            if (mode === 'replace') {
+                topics = newTopics;
+            } else {
+                // Merge into existing topics by matching Japanese title
+                newTopics.forEach(nt => {
+                    const existing = topics.find(t => t.title === nt.title);
+                    if (existing) {
+                        nt.words.forEach(nw => {
+                            const dupIdx = existing.words.findIndex(w => w.en.toLowerCase() === nw.en.toLowerCase());
+                            if (dupIdx >= 0) existing.words[dupIdx] = nw;
+                            else existing.words.push(nw);
+                        });
+                    } else {
+                        topics.push(nt);
+                    }
+                });
+            }
+            saveTopicsToStorage();
+            renderTopics();
+        }
+
+        function importFromTextarea(mode) {
+            try {
+                const text = document.getElementById('import-textarea').value;
+                const parsed = parseImportedText(text);
+                applyImportedTopics(parsed, mode);
+                playSoundEffect('correct');
+                showImportStatus(`✅ 読み込み完了！（${parsed.length} テーマを反映しました）`, false);
+            } catch (err) {
+                playSoundEffect('wrong');
+                showImportStatus(`⚠️ エラー: ${err.message}`, true);
+            }
+        }
+
+        function handleFileUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                document.getElementById('import-textarea').value = e.target.result;
+                importFromTextarea('merge');
+            };
+            reader.readAsText(file, 'UTF-8');
+        }
+
+        function downloadFile(filename, content, mimeType) {
+            const blob = new Blob([content], { type: mimeType });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        function downloadSampleCSV() {
+            const csvContent = '\uFEFFテーマ,英語,カタカナ,日本語,絵文字\nのりもの,Car,カー,くるま,🚗\nのりもの,Train,トレイン,でんしゃ,🚃\nのりもの,Airplane,エアプレイン,ひこうき,✈️\nのりもの,Bicycle,バイシクル,じてんしゃ,🚲\nたべもの,Sushi,スシ,おすし,🍣\nたべもの,Rice ball,ライスボール,おにぎり,🍙\nたべもの,Bread,ブレッド,パン,🍞\nたべもの,Ice cream,アイスクリーム,アイスクリーム,🍦';
+            downloadFile('kids_english_sample.csv', csvContent, 'text/csv;charset=utf-8;');
+        }
+
+        function downloadSampleJSON() {
+            const sample = [
+                {
+                    title: 'のりもの',
+                    enTitle: 'Vehicles',
+                    icon: '🚗',
+                    desc: 'かっこいい のりもの！',
+                    words: [
+                        { en: 'Car', kana: 'カー', ja: 'くるま', visual: '🚗' },
+                        { en: 'Train', kana: 'トレイン', ja: 'でんしゃ', visual: '🚃' },
+                        { en: 'Airplane', kana: 'エアプレイン', ja: 'ひこうき', visual: '✈️' },
+                        { en: 'Bus', kana: 'バス', ja: 'バス', visual: '🚌' }
+                    ]
+                }
+            ];
+            downloadFile('kids_english_sample.json', JSON.stringify(sample, null, 2), 'application/json;charset=utf-8;');
+        }
+
+        function exportCurrentJSON() {
+            downloadFile('kids_english_backup.json', JSON.stringify(topics, null, 2), 'application/json;charset=utf-8;');
+        }
+
+        function resetToDefaultData() {
+            topics = JSON.parse(JSON.stringify(DEFAULT_TOPICS));
+            saveTopicsToStorage();
+            renderTopics();
+            playSoundEffect('click');
+            showImportStatus('🔄 初期データ（5テーマ）にもどしました。', false);
+        }
+
+        // ---------------------------------------------------------
+        // 9. INITIALIZE APP
+        // ---------------------------------------------------------
+        window.addEventListener('DOMContentLoaded', () => {
+            updateStarsDisplay();
+            renderTopics();
+        });
+    </script>
+</body>
+</html>
