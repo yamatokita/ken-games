@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cờ Vây (Go) - 2 Người & Đấu Máy</title>
+  <style>
+    :root {
+      --bg-color: #1e1e24;
+      --panel-bg: #2b2b36;
+      --text-color: #f4f4f6;
+      --accent: #e09f3e;
+      --accent-hover: #f3b14b;
+      --board-bg: #dcb35c;
+      --board-border: #8c6239;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      padding: 16px;
+    }
+
+    h1 {
+      font-size: 1.6rem;
+      margin-bottom: 12px;
+      color: var(--accent);
+      letter-spacing: 1px;
+    }
+
+    .controls {
+      background: var(--panel-bg);
+      padding: 12px 16px;
+      border-radius: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 14px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+      max-width: 650px;
+      width: 100%;
+    }
+
+    select, button {
+      padding: 8px 12px;
+      border-radius: 6px;
+      border: none;
+      font-size: 0.95rem;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+
+    select {
+      background: #3a3a48;
+      color: #fff;
+      border: 1px solid #555;
+    }
+
+    button {
+      background: var(--accent);
+      color: #1a1a1a;
+      font-weight: 600;
+    }
+
+    button:hover {
+      background: var(--accent-hover);
+    }
+
+    button.secondary {
+      background: #4a4a5a;
+      color: #fff;
+    }
+
+    button.secondary:hover {
+      background: #5e5e72;
+    }
+
+    .scoreboard {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--panel-bg);
+      padding: 10px 20px;
+      border-radius: 10px;
+      margin-bottom: 14px;
+      max-width: 650px;
+      width: 100%;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+    }
+
+    .player-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 2px solid transparent;
+    }
+
+    .player-info.active {
+      border-color: var(--accent);
+      background: rgba(224, 159, 62, 0.15);
+    }
+
+    .stone-icon {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      display: inline-block;
+      box-shadow: 1px 2px 4px rgba(0,0,0,0.5);
+    }
+
+    .stone-black {
+      background: radial-gradient(circle at 30% 30%, #555, #0a0a0a);
+    }
+
+    .stone-white {
+      background: radial-gradient(circle at 30% 30%, #ffffff, #cccccc);
+    }
+
+    .status-bar {
+      margin-bottom: 12px;
+      font-size: 1rem;
+      font-weight: 500;
+      color: #ffd166;
+      min-height: 24px;
+      text-align: center;
+    }
+
+    .board-container {
+      background: var(--board-border);
+      padding: 10px;
+      border-radius: 8px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      max-width: 95vw;
+    }
+
+    canvas {
+      background-color: var(--board-bg);
+      border-radius: 4px;
+      cursor: pointer;
+      touch-action: manipulation;
+      max-width: 100%;
+      height: auto;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>CỜ VÂY (GO)</h1>
+
+  <div class="controls">
+    <select id="modeSelect" title="Chế độ chơi">
+      <option value="pve">Đấu với Máy (AI)</option>
+      <option value="pvp">2 Người chơi</option>
+    </select>
+
+    <select id="sizeSelect" title="Kích thước bàn cờ">
+      <option value="9" selected>Bàn 9×9 (Nhanh)</option>
+      <option value="13">Bàn 13×13 (Vừa)</option>
+      <option value="19">Bàn 19×19 (Chuẩn)</option>
+    </select>
+
+    <button id="newGameBtn">Ván mới</button>
+    <button id="passBtn" class="secondary">Bỏ lượt (Pass)</button>
+    <button id="undoBtn" class="secondary">Đi lại</button>
+    <button id="scoreBtn" class="secondary">Tính điểm</button>
+  </div>
+
+  <div class="scoreboard">
+    <div id="blackPanel" class="player-info active">
+      <span class="stone-icon stone-black"></span>
+      <div>
+        <div id="blackLabel">Đen (Bạn)</div>
+        <small>Tù binh: <strong id="blackCaptures">0</strong></small>
+      </div>
+    </div>
+
+    <div style="font-weight: bold; color: #aaa;">VS</div>
+
+    <div id="whitePanel" class="player-info">
+      <span class="stone-icon stone-white"></span>
+      <div>
+        <div id="whiteLabel">Trắng (Máy)</div>
+        <small>Tù binh: <strong id="whiteCaptures">0</strong></small>
+      </div>
+    </div>
+  </div>
+
+  <div class="status-bar" id="statusBar">Lượt của quân Đen</div>
+
+  <div class="board-container">
+    <canvas id="goBoard" width="560" height="560"></canvas>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('goBoard');
+    const ctx = canvas.getContext('2d');
+
+    const modeSelect = document.getElementById('modeSelect');
+    const sizeSelect = document.getElementById('sizeSelect');
+    const newGameBtn = document.getElementById('newGameBtn');
+    const passBtn = document.getElementById('passBtn');
+    const undoBtn = document.getElementById('undoBtn');
+    const scoreBtn = document.getElementById('scoreBtn');
+
+    const blackPanel = document.getElementById('blackPanel');
+    const whitePanel = document.getElementById('whitePanel');
+    const blackLabel = document.getElementById('blackLabel');
+    const whiteLabel = document.getElementById('whiteLabel');
+    const blackCapturesEl = document.getElementById('blackCaptures');
+    const whiteCapturesEl = document.getElementById('whiteCaptures');
+    const statusBar = document.getElementById('statusBar');
+
+    const EMPTY = 0;
+    const BLACK = 1;
+    const WHITE = 2;
+
+    let boardSize = 9;
+    let gameMode = 'pve';
+    let board = [];
+    let currentPlayer = BLACK;
+    let captures = { [BLACK]: 0, [WHITE]: 0 };
+    let history = [];
+    let previousBoardHash = '';
+    let consecutivePasses = 0;
+    let lastMove = null;
+    let gameOver = false;
+    let aiThinking = false;
+    let hoverPos = null;
+
+    function initGame() {
+      boardSize = parseInt(sizeSelect.value, 10);
+      gameMode = modeSelect.value;
+      board = Array.from({ length: boardSize }, () => Array(boardSize).fill(EMPTY));
+      currentPlayer = BLACK;
+      captures = { [BLACK]: 0, [WHITE]: 0 };
+      history = [];
+      previousBoardHash = '';
+      consecutivePasses = 0;
+      lastMove = null;
+      gameOver = false;
+      aiThinking = false;
+
+      if (gameMode === 'pve') {
+        blackLabel.textContent = 'Đen (Bạn)';
+        whiteLabel.textContent = 'Trắng (Máy)';
+      } else {
+        blackLabel.textContent = 'Người chơi 1 (Đen)';
+        whiteLabel.textContent = 'Người chơi 2 (Trắng)';
+      }
+
+      updateUI();
+      drawBoard();
+    }
+
+    function cloneBoard(b) {
+      return b.map(row => [...row]);
+    }
+
+    function getBoardHash(b) {
+      return b.map(row => row.join('')).join('|');
+    }
+
+    function getNeighbors(r, c) {
+      const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+      const res = [];
+      for (const [dr, dc] of dirs) {
+        const nr = r + dr, nc = c + dc;
+        if (nr >= 0 && nr < boardSize && nc >= 0 && nc < boardSize) {
+          res.push([nr, nc]);
+        }
+      }
+      return res;
+    }
+
+    function getGroupAndLiberties(b, startR, startC) {
+      const color = b[startR][startC];
+      if (color === EMPTY) return { stones: [], liberties: 0 };
+
+      const visited = new Set();
+      const libertySet = new Set();
+      const stones = [];
+      const stack = [[startR, startC]];
+      visited.add(`${startR},${startC}`);
+
+      while (stack.length > 0) {
+        const [r, c] = stack.pop();
+        stones.push([r, c]);
+
+        for (const [nr, nc] of getNeighbors(r, c)) {
+          const key = `${nr},${nc}`;
+          if (b[nr][nc] === EMPTY) {
+            libertySet.add(key);
+          } else if (b[nr][nc] === color && !visited.has(key)) {
+            visited.add(key);
+            stack.push([nr, nc]);
+          }
+        }
+      }
+
+      return { stones, liberties: libertySet.size };
+    }
+
+    function tryMove(b, r, c, player, prevHash) {
+      if (r < 0 || r >= boardSize || c < 0 || c >= boardSize) return null;
+      if (b[r][c] !== EMPTY) return null;
+
+      const testBoard = cloneBoard(b);
+      testBoard[r][c] = player;
+      const opponent = player === BLACK ? WHITE : BLACK;
+      let capturedCount = 0;
+
+      for (const [nr, nc] of getNeighbors(r, c)) {
+        if (testBoard[nr][nc] === opponent) {
+          const group = getGroupAndLiberties(testBoard, nr, nc);
+          if (group.liberties === 0) {
+            for (const [sr, sc] of group.stones) {
+              testBoard[sr][sc] = EMPTY;
+              capturedCount++;
+            }
+          }
+        }
+      }
+
+      const myGroup = getGroupAndLiberties(testBoard, r, c);
+      if (myGroup.liberties === 0) {
+        return null;
+      }
+
+      const newHash = getBoardHash(testBoard);
+      if (newHash === prevHash) {
+        return null;
+      }
+
+      return {
+        newBoard: testBoard,
+        captured: capturedCount,
+        newHash
+      };
+    }
+
+    function playMove(r, c) {
+      if (gameOver || aiThinking) return;
+
+      const result = tryMove(board, r, c, currentPlayer, previousBoardHash);
+      if (!result) {
+        statusBar.textContent = 'Nước đi không hợp lệ (tự sát hoặc phạm luật Ko)!';
+        return;
+      }
+
+      history.push({
+        board: cloneBoard(board),
+        captures: { ...captures },
+        currentPlayer,
+        previousBoardHash,
+        lastMove
+      });
+
+      previousBoardHash = getBoardHash(board);
+      board = result.newBoard;
+      captures[currentPlayer] += result.captured;
+      lastMove = [r, c];
+      consecutivePasses = 0;
+
+      switchTurn();
+    }
+
+    function passTurn() {
+      if (gameOver || aiThinking) return;
+
+      history.push({
+        board: cloneBoard(board),
+        captures: { ...captures },
+        currentPlayer,
+        previousBoardHash,
+        lastMove
+      });
+
+      consecutivePasses++;
+      lastMove = null;
+
+      if (consecutivePasses >= 2) {
+        endGame();
+        return;
+      }
+
+      const who = currentPlayer === BLACK ? 'Đen' : 'Trắng';
+      switchTurn(`${who} đã bỏ lượt (Pass). `);
+    }
+
+    function switchTurn(prefixMsg = '') {
+      currentPlayer = currentPlayer === BLACK ? WHITE : BLACK;
+      updateUI(prefixMsg);
+      drawBoard();
+
+      if (!gameOver && gameMode === 'pve' && currentPlayer === WHITE) {
+        aiThinking = true;
+        statusBar.textContent = 'Máy đang suy nghĩ...';
+        setTimeout(() => {
+          makeAIMove();
+          aiThinking = false;
+        }, 300);
+      }
+    }
+
+    function makeAIMove() {
+      if (gameOver) return;
+
+      let bestScore = -Infinity;
+      let bestMoves = [];
+      const starPoints = getStarPoints();
+
+      for (let r = 0; r < boardSize; r++) {
+        for (let c = 0; c < boardSize; c++) {
+          if (board[r][c] !== EMPTY) continue;
+
+          const res = tryMove(board, r, c, WHITE, previousBoardHash);
+          if (!res) continue;
+
+          let score = Math.random() * 2;
+
+          if (res.captured > 0) {
+            score += res.captured * 25;
+          }
+
+          for (const [nr, nc] of getNeighbors(r, c)) {
+            if (board[nr][nc] === WHITE) {
+              const oldGroup = getGroupAndLiberties(board, nr, nc);
+              if (oldGroup.liberties === 1) {
+                const newGroup = getGroupAndLiberties(res.newBoard, nr, nc);
+                if (newGroup.liberties > 1) {
+                  score += oldGroup.stones.length * 18;
+                }
+              }
+            }
+            if (res.newBoard[nr][nc] === BLACK) {
+              const oppGroup = getGroupAndLiberties(res.newBoard, nr, nc);
+              if (oppGroup.liberties === 1) {
+                score += oppGroup.stones.length * 12;
+              }
+            }
+          }
+
+          const myNewGroup = getGroupAndLiberties(res.newBoard, r, c);
+          if (myNewGroup.liberties === 1 && res.captured === 0) {
+            score -= 20;
+          } else {
+            score += Math.min(myNewGroup.liberties, 4) * 2;
+          }
+
+          if (isOwnEye(board, r, c, WHITE)) {
+            score -= 50;
+          }
+
+          if (starPoints.some(([sr, sc]) => sr === r && sc === c)) {
+            score += 6;
+          }
+          const distEdge = Math.min(r, c, boardSize - 1 - r, boardSize - 1 - c);
+          if (distEdge === 2 || distEdge === 3) {
+            score += 3;
+          } else if (distEdge === 0) {
+            score -= 3;
+          }
+
+          if (score > bestScore) {
+            bestScore = score;
+            bestMoves = [[r, c]];
+          } else if (Math.abs(score - bestScore) < 0.01) {
+            bestMoves.push([r, c]);
+          }
+        }
+      }
+
+      if (bestMoves.length === 0 || bestScore < -15) {
+        passTurn();
+      } else {
+        const [chosenR, chosenC] = bestMoves[Math.floor(Math.random() * bestMoves.length)];
+        playMove(chosenR, chosenC);
+      }
+    }
+
+    function isOwnEye(b, r, c, color) {
+      const neighbors = getNeighbors(r, c);
+      if (neighbors.length < 3) return false;
+      for (const [nr, nc] of neighbors) {
+        if (b[nr][nc] !== color) return false;
+      }
+      return true;
+    }
+
+    function calculateScore() {
+      const visited = Array.from({ length: boardSize }, () => Array(boardSize).fill(false));
+      let blackTerritory = 0;
+      let whiteTerritory = 0;
+      let blackStones = 0;
+      let whiteStones = 0;
+
+      for (let r = 0; r < boardSize; r++) {
+        for (let c = 0; c < boardSize; c++) {
+          if (board[r][c] === BLACK) blackStones++;
+          else if (board[r][c] === WHITE) whiteStones++;
+          else if (!visited[r][c]) {
+            const region = [];
+            const stack = [[r, c]];
+            visited[r][c] = true;
+            let touchesBlack = false;
+            let touchesWhite = false;
+
+            while (stack.length > 0) {
+              const [cr, cc] = stack.pop();
+              region.push([cr, cc]);
+
+              for (const [nr, nc] of getNeighbors(cr, cc)) {
+                if (board[nr][nc] === BLACK) touchesBlack = true;
+                else if (board[nr][nc] === WHITE) touchesWhite = true;
+                else if (!visited[nr][nc]) {
+                  visited[nr][nc] = true;
+                  stack.push([nr, nc]);
+                }
+              }
+            }
+
+            if (touchesBlack && !touchesWhite) blackTerritory += region.length;
+            else if (touchesWhite && !touchesBlack) whiteTerritory += region.length;
+          }
+        }
+      }
+
+      const komi = 6.5;
+      const blackTotal = blackStones + blackTerritory;
+      const whiteTotal = whiteStones + whiteTerritory + komi;
+      const winner = blackTotal > whiteTotal ? 'ĐEN THẮNG' : 'TRẮNG THẮNG';
+
+      alert(
+        `KẾT QUẢ TÍNH ĐIỂM (Luật Trung Quốc - Komi ${komi}):
+
+` +
+        `⚫ Đen: ${blackStones} quân + ${blackTerritory} đất = ${blackTotal} điểm (Tù binh bắt được: ${captures[BLACK]})
+` +
+        `⚪ Trắng: ${whiteStones} quân + ${whiteTerritory} đất + ${komi} Komi = ${whiteTotal} điểm (Tù binh bắt được: ${captures[WHITE]})
+
+` +
+        `🏆 KẾT QUẢ: ${winner} (chênh lệch ${Math.abs(blackTotal - whiteTotal)} điểm)!`
+      );
+    }
+
+    function endGame() {
+      gameOver = true;
+      updateUI();
+      drawBoard();
+      statusBar.textContent = 'Ván đấu kết thúc do cả 2 bên bỏ lượt!';
+      setTimeout(calculateScore, 200);
+    }
+
+    function undoMove() {
+      if (aiThinking || history.length === 0) return;
+
+      const steps = (gameMode === 'pve' && history.length >= 2 && currentPlayer === BLACK) ? 2 : 1;
+      let prevState = null;
+      for (let i = 0; i < steps; i++) {
+        if (history.length > 0) prevState = history.pop();
+      }
+
+      if (prevState) {
+        board = prevState.board;
+        captures = prevState.captures;
+        currentPlayer = prevState.currentPlayer;
+        previousBoardHash = prevState.previousBoardHash;
+        lastMove = prevState.lastMove;
+        consecutivePasses = 0;
+        gameOver = false;
+        updateUI('Đã lùi nước đi. ');
+        drawBoard();
+      }
+    }
+
+    function updateUI(prefix = '') {
+      blackCapturesEl.textContent = captures[BLACK];
+      whiteCapturesEl.textContent = captures[WHITE];
+
+      if (currentPlayer === BLACK) {
+        blackPanel.classList.add('active');
+        whitePanel.classList.remove('active');
+        if (!gameOver) statusBar.textContent = `${prefix}Lượt của quân Đen`;
+      } else {
+        whitePanel.classList.add('active');
+        blackPanel.classList.remove('active');
+        if (!gameOver) statusBar.textContent = `${prefix}Lượt của quân Trắng`;
+      }
+    }
+
+    function getStarPoints() {
+      if (boardSize === 9) return [[2,2], [2,6], [4,4], [6,2], [6,6]];
+      if (boardSize === 13) return [[3,3], [3,9], [6,6], [9,3], [9,9]];
+      return [
+        [3,3], [3,9], [3,15],
+        [9,3], [9,9], [9,15],
+        [15,3], [15,9], [15,15]
+      ];
+    }
+
+    function drawBoard() {
+      const size = canvas.width;
+      const padding = size / (boardSize + 1);
+      const cellSize = (size - padding * 2) / (boardSize - 1);
+
+      ctx.clearRect(0, 0, size, size);
+
+      ctx.strokeStyle = '#2b1d0e';
+      ctx.lineWidth = 1.2;
+
+      for (let i = 0; i < boardSize; i++) {
+        const pos = padding + i * cellSize;
+        ctx.beginPath();
+        ctx.moveTo(padding, pos);
+        ctx.lineTo(size - padding, pos);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(pos, padding);
+        ctx.lineTo(pos, size - padding);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = '#2b1d0e';
+      for (const [r, c] of getStarPoints()) {
+        const x = padding + c * cellSize;
+        const y = padding + r * cellSize;
+        ctx.beginPath();
+        ctx.arc(x, y, Math.max(3, cellSize * 0.1), 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      if (hoverPos && !gameOver && !aiThinking) {
+        const [hr, hc] = hoverPos;
+        if (board[hr][hc] === EMPTY) {
+          const x = padding + hc * cellSize;
+          const y = padding + hr * cellSize;
+          ctx.beginPath();
+          ctx.arc(x, y, cellSize * 0.44, 0, Math.PI * 2);
+          ctx.fillStyle = currentPlayer === BLACK ? 'rgba(0,0,0,0.35)' : 'rgba(255,255,255,0.45)';
+          ctx.fill();
+        }
+      }
+
+      for (let r = 0; r < boardSize; r++) {
+        for (let c = 0; c < boardSize; c++) {
+          if (board[r][c] === EMPTY) continue;
+
+          const x = padding + c * cellSize;
+          const y = padding + r * cellSize;
+          const radius = cellSize * 0.46;
+
+          ctx.save();
+          ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+          ctx.shadowBlur = 4;
+          ctx.shadowOffsetX = 2;
+          ctx.shadowOffsetY = 2;
+
+          const grad = ctx.createRadialGradient(
+            x - radius * 0.3, y - radius * 0.3, radius * 0.1,
+            x, y, radius
+          );
+
+          if (board[r][c] === BLACK) {
+            grad.addColorStop(0, '#555');
+            grad.addColorStop(1, '#0d0d0d');
+          } else {
+            grad.addColorStop(0, '#ffffff');
+            grad.addColorStop(1, '#d4d4d4');
+          }
+
+          ctx.beginPath();
+          ctx.arc(x, y, radius, 0, Math.PI * 2);
+          ctx.fillStyle = grad;
+          ctx.fill();
+          ctx.restore();
+
+          if (lastMove && lastMove[0] === r && lastMove[1] === c) {
+            ctx.beginPath();
+            ctx.arc(x, y, radius * 0.35, 0, Math.PI * 2);
+            ctx.strokeStyle = board[r][c] === BLACK ? '#fff' : '#000';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+          }
+        }
+      }
+    }
+
+    function getGridCoordsFromEvent(e) {
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = canvas.width / rect.width;
+      const scaleY = canvas.height / rect.height;
+
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+
+      const x = (clientX - rect.left) * scaleX;
+      const y = (clientY - rect.top) * scaleY;
+
+      const padding = canvas.width / (boardSize + 1);
+      const cellSize = (canvas.width - padding * 2) / (boardSize - 1);
+
+      const c = Math.round((x - padding) / cellSize);
+      const r = Math.round((y - padding) / cellSize);
+
+      if (r >= 0 && r < boardSize && c >= 0 && c < boardSize) {
+        return [r, c];
+      }
+      return null;
+    }
+
+    canvas.addEventListener('mousemove', (e) => {
+      hoverPos = getGridCoordsFromEvent(e);
+      drawBoard();
+    });
+
+    canvas.addEventListener('mouseleave', () => {
+      hoverPos = null;
+      drawBoard();
+    });
+
+    canvas.addEventListener('click', (e) => {
+      const coords = getGridCoordsFromEvent(e);
+      if (coords) {
+        playMove(coords[0], coords[1]);
+      }
+    });
+
+    newGameBtn.addEventListener('click', initGame);
+    modeSelect.addEventListener('change', initGame);
+    sizeSelect.addEventListener('change', initGame);
+    passBtn.addEventListener('click', passTurn);
+    undoBtn.addEventListener('click', undoMove);
+    scoreBtn.addEventListener('click', calculateScore);
+
+    initGame();
+  </script>
+</body>
+</html>
